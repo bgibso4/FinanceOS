@@ -1,18 +1,8 @@
 import type { CSSProperties } from 'react';
+import type { YearColumn } from '@/lib/cash-flow';
 import { fmtMoney } from '@/lib/currency';
-import { fmtCalendarDay } from '@/lib/dates';
+import { fmtMonth } from '@/lib/months';
 import { fmtRate, rateTone } from './cash-flow-format';
-
-/** One month column: this year's figures, last year's same month, and the rolling rate. */
-export type ChartColumn = {
-  month: string; // 'YYYY-MM'
-  rate: number | null;
-  lastRate: number | null;
-  rolling: number | null;
-  saved: number | null;
-  inProgress: boolean;
-  clickable: boolean;
-};
 
 /** The card's fixed width, so the chart can flip it left before it is drawn. */
 export const TIP_WIDTH = 184;
@@ -50,7 +40,7 @@ export function CrosshairCard({
   left,
   visible,
 }: {
-  column: ChartColumn;
+  column: YearColumn;
   year: number;
   thisYearSwatch: CSSProperties;
   /** The legend's last-year swatch; without one the last-year row is left out. */
@@ -66,7 +56,7 @@ export function CrosshairCard({
       style={{ left, width: TIP_WIDTH, opacity: visible ? 1 : 0 }}
     >
       <div className="mb-[5px] font-semibold text-[var(--text-primary)]">
-        {fmtCalendarDay(`${c.month}-01`, { month: 'short', year: 'numeric' })}
+        {fmtMonth(c.month, 'short')}
         {c.inProgress && ' · in progress'}
       </div>
       <Row

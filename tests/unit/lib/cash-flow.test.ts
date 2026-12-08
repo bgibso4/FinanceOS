@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   finishedMonths,
+  hasYearData,
   inProgressMonth,
   monthsOfYear,
   rolling12,
+  rollingAt,
   savingsRate,
+  yearColumns,
   yearTotals,
   type CashFlowMonth,
   type MonthSource,
@@ -63,13 +66,15 @@ describe('yearTotals', () => {
   });
 });
 
+/** `n` months of 1,000 in / 900 out (10%) starting at `from`. */
+const run = (from: string, n: number) =>
+  Array.from({ length: n }, (_, i) => {
+    const total = Number(from.slice(0, 4)) * 12 + Number(from.slice(5)) - 1 + i;
+    const mo = `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
+    return m(mo, 1000, 900);
+  });
+
 describe('rolling12', () => {
-  const run = (from: string, n: number) =>
-    Array.from({ length: n }, (_, i) => {
-      const total = Number(from.slice(0, 4)) * 12 + Number(from.slice(5)) - 1 + i;
-      const mo = `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
-      return m(mo, 1000, 900);
-    });
   it('needs all twelve months', () => {
     const months = run('2025-12', 12);
     expect(rolling12(months, '2026-11')).toBeCloseTo(0.1);
@@ -89,5 +94,69 @@ describe('monthsOfYear', () => {
     expect(slots).toHaveLength(12);
     expect(slots[2]?.month).toBe('2026-03');
     expect(slots[0]).toBeUndefined();
+  });
+});
+
+describe('rollingAt', () => {
+  const months = run('2025-01', 24);
+  it('reads rolling12 before the in-progress month', () => {
+    expect(rollingAt(months, '2026-11', '2026-12')).toBeCloseTo(0.1);
+    expect(rollingAt(months, '2026-11', null)).toBeCloseTo(0.1);
+  });
+  it('is null for the in-progress month and later', () => {
+    expect(rollingAt(months, '2026-12', '2026-12')).toBeNull();
+    expect(rollingAt(months, '2026-12', '2026-11')).toBeNull();
+  });
+});
+
+describe('hasYearData', () => {
+  it('needs a month with data in that year', () => {
+    expect(hasYearData([m('2025-07', 1, 1)], 2025)).toBe(true);
+    expect(hasYearData([m('2025-07', 1, 1)], 2024)).toBe(false);
+  });
+  it('treats a gap year of none months as no data', () => {
+    const months = [
+      m('2024-12', 1, 1),
+      ...run('2025-01', 12).map((x) => ({ ...x, source: 'none' as const })),
+      m('2026-01', 1, 1),
+    ];
+    expect(hasYearData(months, 2025)).toBe(false);
+  });
+});
+
+describe('yearColumns', () => {
+  it('derives each month of the year with last year alongside', () => {
+    const months = run('2025-01', 24).map((x) =>
+      x.month === '2026-03'
+        ? m('2026-03', 0, 0, 'none')
+        : x.month === '2026-12'
+          ? m('2026-12', 2000, 500)
+          : x
+    );
+    const cols = yearColumns(months, 2026, '2026-12');
+
+    expect(cols).toHaveLength(12);
+    expect(cols.map((c) => c.month)).toEqual(
+      Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}`)
+    );
+
+    expect(cols[0]).toMatchObject({ saved: 100, inProgress: false });
+    expect(cols[0].rate).toBeCloseTo(0.1);
+    expect(cols[0].lastRate).toBeCloseTo(0.1);
+    expect(cols[0].rolling).toBeCloseTo(0.1);
+    expect(cols[0].data?.source).toBe('transactions');
+
+    // A none month has no figures and breaks the rolling run from there on.
+    expect(cols[2]).toMatchObject({ data: null, saved: null, rate: null, rolling: null });
+    expect(cols[2].lastRate).toBeCloseTo(0.1);
+
+    // The in-progress month has its own figures but no rolling value.
+    expect(cols[11]).toMatchObject({ saved: 1500, rate: 0.75, rolling: null, inProgress: true });
+  });
+  it('has no last-year rate where last year has no data', () => {
+    const cols = yearColumns([m('2026-01', 1000, 500)], 2026, null);
+    expect(cols.every((c) => c.lastRate === null)).toBe(true);
+    expect(cols[0].rate).toBe(0.5);
+    expect(cols[1]).toMatchObject({ data: null, rate: null, saved: null, inProgress: false });
   });
 });

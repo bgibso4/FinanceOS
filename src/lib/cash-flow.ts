@@ -1,4 +1,4 @@
-import { addMonths } from './months';
+import { addMonths, monthKey } from './months';
 
 export type MonthSource = 'transactions' | 'backfill' | 'none';
 
@@ -22,6 +22,10 @@ export type CashFlowResponse = {
 export const YEAR_RANGE = { min: 2000, max: 2100 } as const;
 
 export type Totals = { income: number; spending: number; saved: number; rate: number | null };
+
+/** A month counts as data unless it is missing or entered as none (M11). */
+export const hasData = (m: CashFlowMonth | undefined): m is CashFlowMonth =>
+  !!m && m.source !== 'none';
 
 /** Share of income kept; no rate when there is no income. */
 export function savingsRate(income: number, spending: number): number | null {
@@ -71,10 +75,59 @@ export function rolling12(months: CashFlowMonth[], month: string): number | null
   return savingsRate(income, spending);
 }
 
+/** Rolling rate at `month`; null for the in-progress month and later, which haven't finished. */
+export function rollingAt(
+  months: CashFlowMonth[],
+  month: string,
+  inProgress: string | null
+): number | null {
+  return inProgress === null || month < inProgress ? rolling12(months, month) : null;
+}
+
 /** Twelve slots, January first; undefined where the month is missing. */
 export function monthsOfYear(months: CashFlowMonth[], year: number): (CashFlowMonth | undefined)[] {
   return Array.from({ length: 12 }, (_, i) => {
-    const key = `${year}-${String(i + 1).padStart(2, '0')}`;
+    const key = monthKey(year, i);
     return months.find((m) => m.month === key);
+  });
+}
+
+/** Whether any month of `year` has data; decides whether last year is shown (M10). */
+export function hasYearData(months: CashFlowMonth[], year: number): boolean {
+  return monthsOfYear(months, year).some(hasData);
+}
+
+/** One month of the year as the chart and table show it. */
+export type YearColumn = {
+  month: string; // 'YYYY-MM'
+  /** The month's figures; null when it has no data. */
+  data: CashFlowMonth | null;
+  saved: number | null;
+  rate: number | null;
+  /** The same month a year earlier. */
+  lastRate: number | null;
+  rolling: number | null;
+  inProgress: boolean;
+};
+
+/** January to December of `year`, each with last year's rate and the rolling rate. */
+export function yearColumns(
+  months: CashFlowMonth[],
+  year: number,
+  inProgress: string | null
+): YearColumn[] {
+  const lastYear = monthsOfYear(months, year - 1);
+  return monthsOfYear(months, year).map((m, i) => {
+    const month = monthKey(year, i);
+    const ly = lastYear[i];
+    return {
+      month,
+      data: hasData(m) ? m : null,
+      saved: hasData(m) ? m.income - m.spending : null,
+      rate: hasData(m) ? savingsRate(m.income, m.spending) : null,
+      lastRate: hasData(ly) ? savingsRate(ly.income, ly.spending) : null,
+      rolling: rollingAt(months, month, inProgress),
+      inProgress: month === inProgress,
+    };
   });
 }

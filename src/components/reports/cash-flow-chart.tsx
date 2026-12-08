@@ -14,7 +14,8 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { CHART_GRID_STROKE } from '@/lib/chart-style';
 import { MINUS } from '@/lib/currency';
 import { fmtCalendarDay } from '@/lib/dates';
-import { monthsOfYear, rolling12, savingsRate, type CashFlowMonth } from '@/lib/cash-flow';
+import { hasYearData, yearColumns, type CashFlowMonth, type YearColumn } from '@/lib/cash-flow';
+import { addMonths } from '@/lib/months';
 import {
   COLUMNS,
   FLOOR,
@@ -27,7 +28,7 @@ import {
   type Frame,
   type Scale,
 } from './cash-flow-geometry';
-import { CrosshairCard, TIP_WIDTH, type ChartColumn } from './cash-flow-crosshair';
+import { CrosshairCard, TIP_WIDTH } from './cash-flow-crosshair';
 import { fmtRate, rateTone } from './cash-flow-format';
 
 const HEIGHT = 250;
@@ -52,30 +53,8 @@ const LAST_YEAR_SWATCH: Record<Mark, CSSProperties> = {
   dot: { background: 'var(--text-secondary)', borderRadius: '50%' },
 };
 
-const hasData = (m: CashFlowMonth | undefined): m is CashFlowMonth => !!m && m.source !== 'none';
-
-function chartColumns(
-  year: number,
-  months: CashFlowMonth[],
-  inProgress: string | null
-): ChartColumn[] {
-  const lastYear = monthsOfYear(months, year - 1);
-  return monthsOfYear(months, year).map((m, i) => {
-    const month = `${year}-${String(i + 1).padStart(2, '0')}`;
-    const ly = lastYear[i];
-    // rolling12 doesn't know today: the in-progress month and later get no rolling value.
-    const settled = inProgress === null || month < inProgress;
-    return {
-      month,
-      rate: hasData(m) ? savingsRate(m.income, m.spending) : null,
-      lastRate: hasData(ly) ? savingsRate(ly.income, ly.spending) : null,
-      rolling: settled ? rolling12(months, month) : null,
-      saved: hasData(m) ? m.income - m.spending : null,
-      inProgress: month === inProgress,
-      clickable: m?.source === 'transactions',
-    };
-  });
-}
+/** Only months built from transactions open in Analytics. */
+const clickable = (c: YearColumn | null) => c?.data?.source === 'transactions';
 
 function readMark(): Mark {
   try {
@@ -84,9 +63,6 @@ function readMark(): Mark {
     return 'pair';
   }
 }
-
-/** The same month a year earlier: '2026-06' → '2025-06'. */
-const yearBefore = (month: string) => `${Number(month.slice(0, 4)) - 1}${month.slice(4)}`;
 
 const monthLabel = (month: string, narrow: boolean) =>
   fmtCalendarDay(`${month}-01`, { month: narrow ? 'narrow' : 'short' });
@@ -145,8 +121,8 @@ export function CashFlowChart({
     return () => document.removeEventListener('pointerdown', dismiss);
   }, [crossVisible]);
 
-  const columns = chartColumns(year, months, inProgress);
-  const hasLastYear = columns.some((c) => c.lastRate !== null);
+  const columns = yearColumns(months, year, inProgress);
+  const hasLastYear = hasYearData(months, year - 1);
   // With no last year there is nothing to pair with: bars draw single and centred.
   const drawn: Mark = hasLastYear ? mark : 'dot';
   const target = targetPct === null ? null : targetPct / 100;
@@ -186,7 +162,7 @@ export function CashFlowChart({
       setCross({ col, visible: true });
       return;
     }
-    if (columns[col].clickable) onMonthClick(columns[col].month);
+    if (clickable(columns[col])) onMonthClick(columns[col].month);
   };
 
   return (
@@ -236,7 +212,7 @@ export function CashFlowChart({
           ref={plotRef}
           className="relative touch-pan-y"
           data-testid="cash-flow-plot"
-          style={{ cursor: cross?.visible && shown?.clickable ? 'pointer' : undefined }}
+          style={{ cursor: cross?.visible && clickable(shown) ? 'pointer' : undefined }}
           onClick={click}
           onPointerDown={(e) => (touch.current = e.pointerType === 'touch')}
           onPointerLeave={leave}
@@ -345,7 +321,7 @@ export function CashFlowChart({
                       key={c.month}
                       cx={columnCenter(i, frame)}
                       cy={scale.y(c.lastRate)}
-                      data-testid={`last-year-dot-${yearBefore(c.month)}`}
+                      data-testid={`last-year-dot-${addMonths(c.month, -12)}`}
                       fill="var(--text-secondary)"
                       r={5}
                       stroke="var(--bg-card)"
@@ -388,7 +364,7 @@ function ColumnMarks({
   frame,
   scale,
 }: {
-  column: ChartColumn;
+  column: YearColumn;
   i: number;
   mark: Mark;
   frame: Frame;
@@ -407,7 +383,7 @@ function ColumnMarks({
       {lastBar && (
         <rect
           {...lastBar}
-          data-testid={`last-year-bar-${yearBefore(c.month)}`}
+          data-testid={`last-year-bar-${addMonths(c.month, -12)}`}
           fill="var(--text-muted)"
           opacity={0.4}
           rx={3}

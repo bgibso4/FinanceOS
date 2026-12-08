@@ -10,14 +10,15 @@ import { monthAnalyticsHref } from '@/lib/analytics-query';
 import {
   YEAR_RANGE,
   finishedMonths,
+  hasYearData,
   inProgressMonth,
-  rolling12,
+  rollingAt,
   yearTotals,
   type CashFlowResponse,
 } from '@/lib/cash-flow';
 import { fmtMoney } from '@/lib/currency';
 import { fmtCalendarDay, localDay } from '@/lib/dates';
-import { addMonths } from '@/lib/months';
+import { addMonths, fmtMonth, monthKey } from '@/lib/months';
 import { CashFlowChart } from './cash-flow-chart';
 import { CashFlowTable } from './cash-flow-table';
 import { fmtRate } from './cash-flow-format';
@@ -28,14 +29,12 @@ const TRACK_MAX = 0.6;
 /** Header plus the chart's 250px plot, so the page doesn't jump while loading. */
 const CHART_PLACEHOLDER_HEIGHT = 330;
 
-const monthKey = (year: number, month: number) => `${year}-${String(month).padStart(2, '0')}`;
 const shortMonth = (m: string) => fmtCalendarDay(`${m}-01`, { month: 'short' });
-const monthYear = (m: string) => fmtCalendarDay(`${m}-01`, { month: 'short', year: 'numeric' });
 /** `Jan–Nov` for the first `count` months; `Jan` alone for one. */
 const monthSpan = (year: number, count: number) =>
   count === 1
-    ? shortMonth(monthKey(year, 1))
-    : `${shortMonth(monthKey(year, 1))}–${shortMonth(monthKey(year, count))}`;
+    ? shortMonth(monthKey(year, 0))
+    : `${shortMonth(monthKey(year, 0))}–${shortMonth(monthKey(year, count - 1))}`;
 const pts = (v: number) => `${v.toFixed(1)} pts`;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -88,29 +87,28 @@ function Strip({ data, year, today }: { data: CashFlowResponse; year: number; to
   const now = yearTotals(data.months, year, finished);
   const span = monthSpan(year, finished);
 
-  const hasLastYear = data.minYear !== null && year - 1 >= data.minYear;
+  const hasLastYear = hasYearData(data.months, year - 1);
   const prev = yearTotals(data.months, year - 1, finished);
 
-  // rolling12 doesn't know today: the card reads it at the last finished month.
-  const lastMonth = monthKey(year, finished);
-  const roll = rolling12(data.months, lastMonth);
-  const rollPrev = rolling12(data.months, addMonths(lastMonth, -12));
+  // The card reads the rolling rate at the last finished month.
+  const inProgress = inProgressMonth(year, today);
+  const lastMonth = monthKey(year, finished - 1);
+  const roll = rollingAt(data.months, lastMonth, inProgress);
+  const rollPrev = rollingAt(data.months, addMonths(lastMonth, -12), inProgress);
 
-  const rateGap = target !== null && now.rate !== null ? now.rate - target : null;
   const savedGap = target !== null && now.income > 0 ? now.saved - now.income * target : null;
 
   return (
     <MetricStrip>
       <MetricCell
         change={
-          rateGap !== null &&
           target !== null &&
           now.rate !== null && (
             <>
               <ChangeIndicator
                 format={(v) => pts(v * 100)}
-                suffix={rateGap >= 0 ? ' above target' : ' below target'}
-                value={rateGap}
+                suffix={now.rate >= target ? ' above target' : ' below target'}
+                value={now.rate - target}
               />
               <TargetTrack rate={now.rate} target={target} />
             </>
@@ -178,7 +176,7 @@ function Strip({ data, year, today }: { data: CashFlowResponse; year: number; to
           <Footnote>
             {roll === null
               ? 'Needs 12 months of history'
-              : `${monthYear(addMonths(lastMonth, -11))} – ${monthYear(lastMonth)}`}
+              : `${fmtMonth(addMonths(lastMonth, -11), 'short')} – ${fmtMonth(lastMonth, 'short')}`}
           </Footnote>
         }
         label="Rolling 12 months"

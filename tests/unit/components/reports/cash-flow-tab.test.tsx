@@ -240,6 +240,24 @@ describe('CashFlowTab', () => {
     await waitFor(() => expect(patches).toEqual([{ savingsTargetPct: 25 }]));
   });
 
+  it('gapYearNoComparison', async () => {
+    server.minYear = 2024;
+    for (let i = 1; i <= 12; i++) {
+      server.overrides[`2025-${String(i).padStart(2, '0')}`] = {
+        income: 0,
+        spending: 0,
+        source: 'none',
+      };
+    }
+    renderTab();
+    await yearLabel(2026);
+    const last = cell('Savings rate · 2025');
+    await waitFor(() => expect(last).toHaveTextContent('No 2025 data'));
+    expect(last).toHaveTextContent('—');
+    expect(screen.queryByRole('row', { name: /2025 rate/ })).toBeNull();
+    expect(within(screen.getByTestId('cash-flow-legend')).queryByText('2025')).toBeNull();
+  });
+
   it('firstYearNoComparison', async () => {
     renderTab('tab=cash-flow&year=2025');
     await yearLabel(2025);

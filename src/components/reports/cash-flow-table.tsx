@@ -3,11 +3,11 @@ import { cn } from '@/lib/cn';
 import { fmtMoney } from '@/lib/currency';
 import { fmtCalendarDay } from '@/lib/dates';
 import {
-  monthsOfYear,
-  rolling12,
-  savingsRate,
+  hasYearData,
+  yearColumns,
   yearTotals,
   type CashFlowMonth,
+  type YearColumn,
 } from '@/lib/cash-flow';
 import { fmtRate, rateTone } from './cash-flow-format';
 
@@ -19,7 +19,6 @@ const MUTED = 'var(--text-muted)';
 
 type Cell = { text: string; tone?: string; bold?: boolean };
 
-const known = (m: CashFlowMonth | undefined): m is CashFlowMonth => !!m && m.source !== 'none';
 const signTone = (v: number) => (v >= 0 ? GREEN : RED);
 
 const money = (v: number, tone: string): Cell => ({ text: fmtMoney(v), tone });
@@ -29,13 +28,18 @@ const rate = (v: number | null, bold = false): Cell => ({
   bold,
 });
 
+const dash: Cell = { text: NOT_KNOWN, tone: MUTED };
+
 /** An outside-budget amount: "·" for none, "—" when the month isn't built from transactions. */
-function outsideCell(m: CashFlowMonth | undefined, value: number | undefined): Cell {
-  if (m?.source !== 'transactions') return { text: NOT_KNOWN, tone: MUTED };
+function outsideCell(m: CashFlowMonth | null, pick: (m: CashFlowMonth) => number): Cell {
+  if (m?.source !== 'transactions') return dash;
+  const value = pick(m);
   return value ? { text: fmtMoney(value), tone: MUTED } : { text: NONE, tone: MUTED };
 }
 
-const dash: Cell = { text: NOT_KNOWN, tone: MUTED };
+/** A month's amount, or "—" when the month has no data. */
+const amount = (c: YearColumn, pick: (m: CashFlowMonth) => number, tone: string): Cell =>
+  c.data ? money(pick(c.data), tone) : dash;
 
 /**
  * One year of cash flow, January to December then year to date. Month headers link to
@@ -55,25 +59,22 @@ export function CashFlowTable({
   finished: number;
   hrefFor: (month: string) => string;
 }) {
-  const slots = monthsOfYear(months, year);
-  const lastYear = monthsOfYear(months, year - 1);
-  const keyOf = (i: number) => `${year}-${String(i + 1).padStart(2, '0')}`;
+  const columns = yearColumns(months, year, inProgress);
   const ytd = yearTotals(months, year, finished);
-  const ytdRows = slots.filter((m, i) => i < finished && known(m));
+  const ytdRows = columns.slice(0, finished).flatMap((c) => (c.data ? [c.data] : []));
 
-  const showIncomeOutside = slots.some((m) => m?.source === 'transactions' && m.incomeOutside);
-  const showSpendingOutside = slots.some(
-    (m) => m?.source === 'backfill' || (m?.source === 'transactions' && m.spendingOutside)
+  const showIncomeOutside = columns.some(
+    (c) => c.data?.source === 'transactions' && c.data.incomeOutside
   );
-  const showLastYear = lastYear.some(known);
-
-  // rolling12 doesn't know today: the in-progress month and later get no value.
-  const rollingAt = (i: number) =>
-    inProgress === null || keyOf(i) < inProgress ? rolling12(months, keyOf(i)) : null;
+  const showSpendingOutside = columns.some(
+    (c) =>
+      c.data?.source === 'backfill' || (c.data?.source === 'transactions' && c.data.spendingOutside)
+  );
+  const showLastYear = hasYearData(months, year - 1);
 
   const sumOutside = (pick: (m: CashFlowMonth) => number): Cell => {
     if (ytdRows.length === 0) return dash;
-    const total = ytdRows.reduce((s, m) => s + (m?.source === 'transactions' ? pick(m) : 0), 0);
+    const total = ytdRows.reduce((s, m) => s + (m.source === 'transactions' ? pick(m) : 0), 0);
     return total ? { text: fmtMoney(total), tone: MUTED } : { text: NONE, tone: MUTED };
   };
 
@@ -82,13 +83,13 @@ export function CashFlowTable({
     label: string;
     muted?: boolean;
     bold?: boolean;
-    month: (i: number) => Cell;
+    month: (c: YearColumn) => Cell;
     ytd: Cell;
   }[] = [
     {
       key: 'income',
       label: 'Income',
-      month: (i) => (known(slots[i]) ? money(slots[i]!.income, GREEN) : dash),
+      month: (c) => amount(c, (m) => m.income, GREEN),
       ytd: money(ytd.income, GREEN),
     },
     ...(showIncomeOutside
@@ -97,7 +98,7 @@ export function CashFlowTable({
             key: 'income-outside',
             label: '↳ Outside budget',
             muted: true,
-            month: (i: number) => outsideCell(slots[i], slots[i]?.incomeOutside),
+            month: (c: YearColumn) => outsideCell(c.data, (m) => m.incomeOutside),
             ytd: sumOutside((m) => m.incomeOutside),
           },
         ]
@@ -105,7 +106,7 @@ export function CashFlowTable({
     {
       key: 'spending',
       label: 'Spending',
-      month: (i) => (known(slots[i]) ? money(slots[i]!.spending, RED) : dash),
+      month: (c) => amount(c, (m) => m.spending, RED),
       ytd: money(ytd.spending, RED),
     },
     ...(showSpendingOutside
@@ -114,7 +115,7 @@ export function CashFlowTable({
             key: 'spending-outside',
             label: '↳ Outside budget',
             muted: true,
-            month: (i: number) => outsideCell(slots[i], slots[i]?.spendingOutside),
+            month: (c: YearColumn) => outsideCell(c.data, (m) => m.spendingOutside),
             ytd: sumOutside((m) => m.spendingOutside),
           },
         ]
@@ -122,21 +123,14 @@ export function CashFlowTable({
     {
       key: 'saved',
       label: 'Saved',
-      month: (i) =>
-        known(slots[i])
-          ? money(
-              slots[i]!.income - slots[i]!.spending,
-              signTone(slots[i]!.income - slots[i]!.spending)
-            )
-          : dash,
+      month: (c) => (c.saved === null ? dash : money(c.saved, signTone(c.saved))),
       ytd: money(ytd.saved, signTone(ytd.saved)),
     },
     {
       key: 'rate',
       label: 'Savings rate',
       bold: true,
-      month: (i) =>
-        known(slots[i]) ? rate(savingsRate(slots[i]!.income, slots[i]!.spending), true) : dash,
+      month: (c) => (c.data ? rate(c.rate, true) : dash),
       ytd: rate(ytd.rate, true),
     },
     ...(showLastYear
@@ -145,10 +139,7 @@ export function CashFlowTable({
             key: 'last-year-rate',
             label: `${year - 1} rate`,
             muted: true,
-            month: (i: number) => {
-              const m = lastYear[i];
-              return known(m) ? { ...rate(savingsRate(m.income, m.spending)), tone: MUTED } : dash;
-            },
+            month: (c: YearColumn) => ({ ...rate(c.lastRate), tone: MUTED }),
             ytd: { ...rate(yearTotals(months, year - 1, finished).rate), tone: MUTED },
           },
         ]
@@ -157,8 +148,8 @@ export function CashFlowTable({
       key: 'rolling',
       label: 'Rolling 12 mo',
       muted: true,
-      month: (i) => ({ text: fmtRate(rollingAt(i)), tone: MUTED }),
-      ytd: { text: fmtRate(finished > 0 ? rollingAt(finished - 1) : null), tone: MUTED },
+      month: (c) => ({ text: fmtRate(c.rolling), tone: MUTED }),
+      ytd: { text: fmtRate(finished > 0 ? columns[finished - 1].rolling : null), tone: MUTED },
     },
   ];
 
@@ -170,25 +161,24 @@ export function CashFlowTable({
             <th className="sticky left-0 bg-[var(--bg-tertiary)] px-3 py-2 text-left font-semibold text-[var(--text-secondary)]">
               {year}
             </th>
-            {slots.map((m, i) => {
-              const month = keyOf(i);
-              const label = fmtCalendarDay(`${month}-01`, { month: 'short' });
+            {columns.map((c) => {
+              const label = fmtCalendarDay(`${c.month}-01`, { month: 'short' });
               return (
                 <th
-                  key={month}
+                  key={c.month}
                   className={cn(
                     'whitespace-nowrap px-3 py-2 text-right font-semibold text-[var(--text-secondary)]',
-                    month === inProgress && 'bg-[var(--bg-secondary)]'
+                    c.inProgress && 'bg-[var(--bg-secondary)]'
                   )}
                 >
-                  {m?.source === 'transactions' ? (
-                    <Link className="hover:underline" href={hrefFor(month)}>
+                  {c.data?.source === 'transactions' ? (
+                    <Link className="hover:underline" href={hrefFor(c.month)}>
                       {label}
                     </Link>
                   ) : (
                     label
                   )}
-                  {month === inProgress && (
+                  {c.inProgress && (
                     <div className="text-[10px] font-normal text-[var(--text-muted)]">
                       in progress
                     </div>
@@ -215,15 +205,15 @@ export function CashFlowTable({
               >
                 {r.label}
               </td>
-              {slots.map((_, i) => {
-                const c = r.month(i);
+              {columns.map((col) => {
+                const c = r.month(col);
                 return (
                   <td
-                    key={keyOf(i)}
+                    key={col.month}
                     className={cn(
                       'whitespace-nowrap px-3 py-2 text-right font-mono',
                       c.bold && 'font-bold',
-                      keyOf(i) === inProgress && 'bg-[var(--bg-secondary)]'
+                      col.inProgress && 'bg-[var(--bg-secondary)]'
                     )}
                     style={{ color: c.tone }}
                   >
