@@ -4,10 +4,10 @@ import { prisma } from '@/lib/prisma';
 import { firstCountedDay, monthlyCashFlow } from '@/lib/analytics';
 import { localDay, utcMonthRange } from '@/lib/dates';
 import { addMonths } from '@/lib/price-index/months';
-import type { CashFlowMonth, CashFlowResponse } from '@/lib/cash-flow';
+import { YEAR_RANGE, type CashFlowMonth, type CashFlowResponse } from '@/lib/cash-flow';
 
 const querySchema = z.object({
-  year: z.coerce.number().int().min(2000).max(2100),
+  year: z.coerce.number().int().min(YEAR_RANGE.min).max(YEAR_RANGE.max),
 });
 
 const emptyMonth = (month: string): CashFlowMonth => ({

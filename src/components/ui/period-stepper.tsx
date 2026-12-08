@@ -8,6 +8,10 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export const monthValue = (year: number, monthIndex: number) =>
   `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
 
+/** A step button at its bound: dimmed, with no hover. */
+const STEP_DISABLED =
+  'disabled:opacity-[0.35] disabled:cursor-default disabled:hover:bg-transparent';
+
 type PeriodStepperProps = {
   label: string;
   onPrev: () => void;
@@ -35,7 +39,7 @@ export function PeriodStepper({
     <div className="relative flex items-center gap-1">
       <button
         aria-label="Previous period"
-        className={`p-2 rounded-lg transition-colors ${ds.interactive.default}`}
+        className={`p-2 rounded-lg transition-colors ${ds.interactive.default} ${STEP_DISABLED}`}
         disabled={prevDisabled}
         onClick={onPrev}
       >
@@ -61,7 +65,7 @@ export function PeriodStepper({
 
       <button
         aria-label="Next period"
-        className={`p-2 rounded-lg transition-colors ${ds.interactive.default}`}
+        className={`p-2 rounded-lg transition-colors ${ds.interactive.default} ${STEP_DISABLED}`}
         disabled={nextDisabled}
         onClick={onNext}
       >

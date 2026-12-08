@@ -11,6 +11,7 @@ import { Select } from '@/components/ui/select';
 import { Modal } from '@/components/ui/modal';
 import { ds } from '@/lib/design-system';
 import { NetWorthSnapshots } from '@/components/reports/NetWorthSnapshots';
+import { CashFlowTab } from '@/components/reports/cash-flow-tab';
 
 type Category = { id: string; name: string; type: string; parentId?: string | null };
 
@@ -36,12 +37,7 @@ function ReportsContent() {
   });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [reportData, setReportData] = useState<any>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [trailing12Months, setTrailing12Months] = useState<any[]>([]);
-  const [trailing12EndMonth, setTrailing12EndMonth] = useState(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  });
+  const [cashFlowReloadKey, setCashFlowReloadKey] = useState(0);
   const [backfillForm, setBackfillForm] = useState({
     year: '2024',
     month: '01',
@@ -60,12 +56,6 @@ function ReportsContent() {
       loadMonthlyReport(reportMonth);
     }
   }, [tab, reportMonth]);
-
-  useEffect(() => {
-    if (tab === 'cash-flow') {
-      loadTrailing12Months(trailing12EndMonth);
-    }
-  }, [tab, trailing12EndMonth]);
 
   const loadCategories = async () => {
     const res = await fetch('/api/categories');
@@ -90,28 +80,6 @@ function ReportsContent() {
     }
   };
 
-  const loadTrailing12Months = async (endMonth: string) => {
-    try {
-      const res = await fetch(`/api/reports/trailing-12-months?month=${endMonth}`);
-      const data = await res.json();
-      setTrailing12Months(data.months ?? []);
-    } catch (error) {
-      console.error('Failed to load trailing 12 months:', error);
-    }
-  };
-
-  const goToPrevMonth = () => {
-    const [year, month] = trailing12EndMonth.split('-').map(Number);
-    const prev = new Date(year, month - 2); // month is 1-indexed, Date expects 0-indexed
-    setTrailing12EndMonth(`${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`);
-  };
-
-  const goToNextMonth = () => {
-    const [year, month] = trailing12EndMonth.split('-').map(Number);
-    const next = new Date(year, month); // month is 1-indexed, Date expects 0-indexed, so this is +1 month
-    setTrailing12EndMonth(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`);
-  };
-
   const backfillSnapshot = async () => {
     if (!backfillForm.income || !backfillForm.spending) {
       return;
@@ -131,7 +99,7 @@ function ReportsContent() {
       });
       setBackfillForm({ year: '2024', month: '01', income: '', spending: '' });
       setBackfillModalOpen(false);
-      loadTrailing12Months(trailing12EndMonth);
+      setCashFlowReloadKey((k) => k + 1);
     } catch (error) {
       console.error('Failed to backfill snapshot:', error);
     } finally {
@@ -172,328 +140,105 @@ function ReportsContent() {
       {/* Net Worth Tab */}
       {tab === 'net-worth' && <NetWorthSnapshots />}
 
-      {/* Cash Flow Tab (12 Month Savings Rate) */}
       {tab === 'cash-flow' && (
-        <div className="space-y-6">
-          {trailing12Months.length > 0 ? (
-            <>
-              {/* Summary Cards */}
-              {(() => {
-                const count = trailing12Months.length;
-                const avgIncome =
-                  count > 0 ? trailing12Months.reduce((sum, m) => sum + m.income, 0) / count : 0;
-                const avgSpending =
-                  count > 0 ? trailing12Months.reduce((sum, m) => sum + m.spending, 0) / count : 0;
-                const avgSavings =
-                  count > 0 ? trailing12Months.reduce((sum, m) => sum + m.savings, 0) / count : 0;
-                const avgSavingsRate =
-                  count > 0
-                    ? trailing12Months.reduce((sum, m) => sum + m.savingsRate, 0) / count
-                    : 0;
-
-                return (
-                  <div className="grid grid-cols-4 gap-4">
-                    <Card>
-                      <CardContent className="pt-4">
-                        <div className={`text-xs ${ds.text.muted} uppercase tracking-wide mb-1`}>
-                          Avg Monthly Income
-                        </div>
-                        <div className="text-2xl font-bold tracking-tight font-mono text-[var(--green)]">
-                          {formatCurrency(avgIncome)}
-                        </div>
-                      </CardContent>
-                    </Card>
-                    <Card>
-                      <CardContent className="pt-4">
-                        <div className={`text-xs ${ds.text.muted} uppercase tracking-wide mb-1`}>
-                          Avg Monthly Spending
-                        </div>
-                        <div className="text-2xl font-bold tracking-tight font-mono text-[var(--red)]">
-                          {formatCurrency(avgSpending)}
-                        </div>
-                      </CardContent>
-                    </Card>
-                    <Card>
-                      <CardContent className="pt-4">
-                        <div className={`text-xs ${ds.text.muted} uppercase tracking-wide mb-1`}>
-                          Avg Monthly Savings
-                        </div>
-                        <div
-                          className={`text-2xl font-bold tracking-tight font-mono ${avgSavings >= 0 ? 'text-[var(--green)]' : 'text-[var(--red)]'}`}
-                        >
-                          {formatCurrency(avgSavings)}
-                        </div>
-                      </CardContent>
-                    </Card>
-                    <Card>
-                      <CardContent className="pt-4">
-                        <div className={`text-xs ${ds.text.muted} uppercase tracking-wide mb-1`}>
-                          Avg Savings Rate
-                        </div>
-                        <div
-                          className={`text-2xl font-bold tracking-tight font-mono ${avgSavingsRate >= 0 ? 'text-[var(--green)]' : 'text-[var(--red)]'}`}
-                        >
-                          {(avgSavingsRate * 100).toFixed(1)}%
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </div>
-                );
-              })()}
-
-              {/* Monthly Table */}
-              <Card>
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <div className={`text-sm font-semibold ${ds.text.primary}`}>Monthly Detail</div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        className={`p-1.5 rounded-lg transition-colors ${ds.interactive.default}`}
-                        onClick={goToPrevMonth}
-                      >
-                        <svg
-                          className="w-4 h-4"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            d="M15 19l-7-7 7-7"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                          />
-                        </svg>
-                      </button>
-                      <span className={`text-sm ${ds.text.secondary} min-w-[140px] text-center`}>
-                        {trailing12Months[0]?.label} -{' '}
-                        {trailing12Months[trailing12Months.length - 1]?.label}
-                      </span>
-                      <button
-                        className={`p-1.5 rounded-lg transition-colors ${ds.interactive.default}`}
-                        onClick={goToNextMonth}
-                      >
-                        <svg
-                          className="w-4 h-4"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            d="M9 5l7 7-7 7"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                          />
-                        </svg>
-                      </button>
-                      <Button
-                        className="ml-4"
-                        variant="outline"
-                        onClick={() => setBackfillModalOpen(true)}
-                      >
-                        Backfill Historical
-                      </Button>
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead className={ds.bg.tertiary}>
-                        <tr>
-                          <th
-                            className={`px-3 py-2 text-left ${ds.text.secondary} font-semibold sticky left-0 ${ds.bg.tertiary}`}
-                          >
-                            Metric
-                          </th>
-                          {trailing12Months.map((m) => (
-                            <th
-                              key={m.month}
-                              className={`px-3 py-2 text-right ${ds.text.secondary} font-semibold whitespace-nowrap`}
-                            >
-                              {m.label}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[var(--border)]">
-                        <tr className={`hover:${ds.bg.secondary}`}>
-                          <td
-                            className={`px-3 py-2 ${ds.text.primary} font-medium sticky left-0 ${ds.bg.primary}`}
-                          >
-                            Income
-                          </td>
-                          {trailing12Months.map((m) => (
-                            <td
-                              key={m.month}
-                              className="px-3 py-2 text-right text-[var(--green)] font-semibold font-mono"
-                            >
-                              {formatCurrency(m.income)}
-                            </td>
-                          ))}
-                        </tr>
-                        <tr className={`hover:${ds.bg.secondary}`}>
-                          <td
-                            className={`px-3 py-2 ${ds.text.primary} font-medium sticky left-0 ${ds.bg.primary}`}
-                          >
-                            Spending
-                          </td>
-                          {trailing12Months.map((m) => (
-                            <td
-                              key={m.month}
-                              className="px-3 py-2 text-right text-[var(--red)] font-semibold font-mono"
-                            >
-                              {formatCurrency(m.spending)}
-                            </td>
-                          ))}
-                        </tr>
-                        <tr className={`hover:${ds.bg.secondary}`}>
-                          <td
-                            className={`px-3 py-2 ${ds.text.primary} font-medium sticky left-0 ${ds.bg.primary}`}
-                          >
-                            Savings
-                          </td>
-                          {trailing12Months.map((m) => (
-                            <td
-                              key={m.month}
-                              className={`px-3 py-2 text-right font-semibold font-mono ${m.savings >= 0 ? 'text-[var(--green)]' : 'text-[var(--red)]'}`}
-                            >
-                              {formatCurrency(m.savings)}
-                            </td>
-                          ))}
-                        </tr>
-                        <tr className={`hover:${ds.bg.secondary}`}>
-                          <td
-                            className={`px-3 py-2 ${ds.text.primary} font-medium sticky left-0 ${ds.bg.primary}`}
-                          >
-                            Savings Rate
-                          </td>
-                          {trailing12Months.map((m) => (
-                            <td
-                              key={m.month}
-                              className={`px-3 py-2 text-right font-bold font-mono ${m.savingsRate >= 0 ? 'text-[var(--green)]' : 'text-[var(--red)]'}`}
-                            >
-                              {(m.savingsRate * 100).toFixed(1)}%
-                            </td>
-                          ))}
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </CardContent>
-              </Card>
-            </>
-          ) : (
-            <Card>
-              <CardContent className="py-8 text-center">
-                <div className={ds.text.muted}>Loading 12 month data...</div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Backfill Historical Modal */}
-          <Modal
-            isOpen={backfillModalOpen}
-            title="Backfill Historical Cash Flow"
-            onClose={() => setBackfillModalOpen(false)}
-          >
-            <div className="space-y-4">
-              <p className={`text-sm ${ds.text.secondary}`}>
-                Manually enter historical cash flow data for months where you don&apos;t have
-                individual transactions. Savings and savings rate are calculated automatically.
-              </p>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className={`block text-sm font-medium ${ds.text.primary} mb-1`}>
-                    Year
-                  </label>
-                  <Select
-                    value={backfillForm.year}
-                    onChange={(e) => setBackfillForm({ ...backfillForm, year: e.target.value })}
-                  >
-                    {Array.from({ length: 5 }, (_, i) => {
-                      const year = new Date().getFullYear() - i;
-                      return (
-                        <option key={year} value={year}>
-                          {year}
-                        </option>
-                      );
-                    })}
-                  </Select>
-                </div>
-                <div>
-                  <label className={`block text-sm font-medium ${ds.text.primary} mb-1`}>
-                    Month
-                  </label>
-                  <Select
-                    value={backfillForm.month}
-                    onChange={(e) => setBackfillForm({ ...backfillForm, month: e.target.value })}
-                  >
-                    <option value="01">January</option>
-                    <option value="02">February</option>
-                    <option value="03">March</option>
-                    <option value="04">April</option>
-                    <option value="05">May</option>
-                    <option value="06">June</option>
-                    <option value="07">July</option>
-                    <option value="08">August</option>
-                    <option value="09">September</option>
-                    <option value="10">October</option>
-                    <option value="11">November</option>
-                    <option value="12">December</option>
-                  </Select>
-                </div>
-              </div>
-
-              <div>
-                <label className={`block text-sm font-medium ${ds.text.primary} mb-1`}>
-                  Income <span className="text-[var(--red)]">*</span>
-                </label>
-                <Input
-                  placeholder="e.g., 5000"
-                  step="0.01"
-                  type="number"
-                  value={backfillForm.income}
-                  onChange={(e) => setBackfillForm({ ...backfillForm, income: e.target.value })}
-                />
-              </div>
-
-              <div>
-                <label className={`block text-sm font-medium ${ds.text.primary} mb-1`}>
-                  Spending <span className="text-[var(--red)]">*</span>
-                </label>
-                <Input
-                  placeholder="e.g., 3500"
-                  step="0.01"
-                  type="number"
-                  value={backfillForm.spending}
-                  onChange={(e) => setBackfillForm({ ...backfillForm, spending: e.target.value })}
-                />
-              </div>
-
-              <div className={`text-xs ${ds.text.muted}`}>
-                If transactions exist for this month, they will take priority over this manual
-                entry.
-              </div>
-
-              <div className="flex justify-end gap-2 pt-4">
-                <Button variant="outline" onClick={() => setBackfillModalOpen(false)}>
-                  Cancel
-                </Button>
-                <Button
-                  className="bg-[var(--accent)] hover:bg-[var(--accent)] text-white"
-                  disabled={backfillSaving || !backfillForm.income || !backfillForm.spending}
-                  onClick={backfillSnapshot}
-                >
-                  {backfillSaving ? 'Saving...' : 'Save Historical Data'}
-                </Button>
-              </div>
-            </div>
-          </Modal>
-        </div>
+        <CashFlowTab reloadKey={cashFlowReloadKey} onBackfill={() => setBackfillModalOpen(true)} />
       )}
+
+      {/* Backfill Historical Modal */}
+      <Modal
+        isOpen={backfillModalOpen}
+        title="Backfill Historical Cash Flow"
+        onClose={() => setBackfillModalOpen(false)}
+      >
+        <div className="space-y-4">
+          <p className={`text-sm ${ds.text.secondary}`}>
+            Manually enter historical cash flow data for months where you don&apos;t have individual
+            transactions. Savings and savings rate are calculated automatically.
+          </p>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className={`block text-sm font-medium ${ds.text.primary} mb-1`}>Year</label>
+              <Select
+                value={backfillForm.year}
+                onChange={(e) => setBackfillForm({ ...backfillForm, year: e.target.value })}
+              >
+                {Array.from({ length: 5 }, (_, i) => {
+                  const year = new Date().getFullYear() - i;
+                  return (
+                    <option key={year} value={year}>
+                      {year}
+                    </option>
+                  );
+                })}
+              </Select>
+            </div>
+            <div>
+              <label className={`block text-sm font-medium ${ds.text.primary} mb-1`}>Month</label>
+              <Select
+                value={backfillForm.month}
+                onChange={(e) => setBackfillForm({ ...backfillForm, month: e.target.value })}
+              >
+                <option value="01">January</option>
+                <option value="02">February</option>
+                <option value="03">March</option>
+                <option value="04">April</option>
+                <option value="05">May</option>
+                <option value="06">June</option>
+                <option value="07">July</option>
+                <option value="08">August</option>
+                <option value="09">September</option>
+                <option value="10">October</option>
+                <option value="11">November</option>
+                <option value="12">December</option>
+              </Select>
+            </div>
+          </div>
+
+          <div>
+            <label className={`block text-sm font-medium ${ds.text.primary} mb-1`}>
+              Income <span className="text-[var(--red)]">*</span>
+            </label>
+            <Input
+              placeholder="e.g., 5000"
+              step="0.01"
+              type="number"
+              value={backfillForm.income}
+              onChange={(e) => setBackfillForm({ ...backfillForm, income: e.target.value })}
+            />
+          </div>
+
+          <div>
+            <label className={`block text-sm font-medium ${ds.text.primary} mb-1`}>
+              Spending <span className="text-[var(--red)]">*</span>
+            </label>
+            <Input
+              placeholder="e.g., 3500"
+              step="0.01"
+              type="number"
+              value={backfillForm.spending}
+              onChange={(e) => setBackfillForm({ ...backfillForm, spending: e.target.value })}
+            />
+          </div>
+
+          <div className={`text-xs ${ds.text.muted}`}>
+            If transactions exist for this month, they will take priority over this manual entry.
+          </div>
+
+          <div className="flex justify-end gap-2 pt-4">
+            <Button variant="outline" onClick={() => setBackfillModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              className="bg-[var(--accent)] hover:bg-[var(--accent)] text-white"
+              disabled={backfillSaving || !backfillForm.income || !backfillForm.spending}
+              onClick={backfillSnapshot}
+            >
+              {backfillSaving ? 'Saving...' : 'Save Historical Data'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Monthly Detail Tab */}
       {tab === 'monthly' && (

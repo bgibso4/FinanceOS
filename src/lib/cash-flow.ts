@@ -18,6 +18,9 @@ export type CashFlowResponse = {
   months: CashFlowMonth[];
 };
 
+/** The earliest and latest years the cash-flow report accepts. */
+export const YEAR_RANGE = { min: 2000, max: 2100 } as const;
+
 export type Totals = { income: number; spending: number; saved: number; rate: number | null };
 
 /** Share of income kept; no rate when there is no income. */
