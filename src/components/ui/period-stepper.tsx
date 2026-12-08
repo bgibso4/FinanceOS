@@ -13,6 +13,7 @@ type PeriodStepperProps = {
   onPrev: () => void;
   onNext: () => void;
   nextDisabled: boolean;
+  prevDisabled?: boolean;
   /** When given, clicking the label calls this instead of opening the popover. */
   onLabelClick?: () => void;
   /** Content shown under the label; call `close` to dismiss it. */
@@ -24,6 +25,7 @@ export function PeriodStepper({
   onPrev,
   onNext,
   nextDisabled,
+  prevDisabled = false,
   onLabelClick,
   popover,
 }: PeriodStepperProps) {
@@ -34,6 +36,7 @@ export function PeriodStepper({
       <button
         aria-label="Previous period"
         className={`p-2 rounded-lg transition-colors ${ds.interactive.default}`}
+        disabled={prevDisabled}
         onClick={onPrev}
       >
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
