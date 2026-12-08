@@ -87,6 +87,10 @@ describe('CashFlowChart', () => {
     expect(within(legend).getByText('2025')).toBeInTheDocument();
     expect(within(legend).queryByText('2024')).toBeNull();
     expect(screen.queryByTestId(/^last-year-/)).toBeNull();
+    // With nothing to pair with, this year's bar is a full single bar centred on its column.
+    const bar = screen.getByTestId('bar-2025-06');
+    const centre = Number(bar.getAttribute('x')) + Number(bar.getAttribute('width')) / 2;
+    expect(centre).toBeCloseTo(columnX(5), 1);
   });
 
   it('noTargetNoLine', () => {
@@ -156,5 +160,30 @@ describe('CashFlowChart', () => {
     expect(within(screen.getByRole('tooltip')).getByText('Jun 2026')).toBeInTheDocument();
     tap();
     expect(onMonthClick).toHaveBeenCalledWith('2026-06');
+  });
+
+  it('mouseLeaveHidesCard', () => {
+    const { plot } = renderChart();
+    fireEvent.pointerMove(plot, { clientX: columnX(5), pointerType: 'mouse' });
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    fireEvent.pointerLeave(plot, { pointerType: 'mouse' });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('touchDismissesOutsideColumnsOrChart', () => {
+    const { plot } = renderChart();
+    const tap = (el: Element, clientX: number) => {
+      fireEvent.pointerDown(el, { clientX, pointerType: 'touch' });
+      fireEvent.click(el, { clientX });
+    };
+    tap(plot, columnX(5));
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    tap(plot, 10); // the axis gutter, outside any column
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    tap(plot, columnX(5));
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    tap(document.body, 0);
+    expect(screen.queryByRole('tooltip')).toBeNull();
   });
 });

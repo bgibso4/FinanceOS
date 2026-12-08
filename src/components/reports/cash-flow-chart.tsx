@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -131,8 +132,23 @@ export function CashFlowChart({
     return () => observer.disconnect();
   }, []);
 
+  const hide = () => setCross((c) => c && { ...c, visible: false });
+
+  // A tap anywhere off the plot dismisses the crosshair (touch has no pointer to leave).
+  const crossVisible = !!cross?.visible;
+  useEffect(() => {
+    if (!crossVisible) return;
+    const dismiss = (e: Event) => {
+      if (!plotRef.current?.contains(e.target as Node)) hide();
+    };
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [crossVisible]);
+
   const columns = chartColumns(year, months, inProgress);
   const hasLastYear = columns.some((c) => c.lastRate !== null);
+  // With no last year there is nothing to pair with: bars draw single and centred.
+  const drawn: Mark = hasLastYear ? mark : 'dot';
   const target = targetPct === null ? null : targetPct / 100;
   const frame: Frame = { width, height: HEIGHT, ...MARGIN };
   const scale = rateScale(
@@ -161,11 +177,11 @@ export function CashFlowChart({
   };
   // Touch devices send pointerleave right after a tap; only a mouse leaving hides the crosshair.
   const leave = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== 'touch') setCross((c) => c && { ...c, visible: false });
+    if (e.pointerType !== 'touch') hide();
   };
   const click = (e: MouseEvent<HTMLDivElement>) => {
     const col = columnFor(e);
-    if (col === null) return;
+    if (col === null) return hide();
     if (touch.current && !(cross?.visible && cross.col === col)) {
       setCross({ col, visible: true });
       return;
@@ -266,7 +282,14 @@ export function CashFlowChart({
               </g>
             ))}
             {columns.map((c, i) => (
-              <ColumnMarks key={c.month} column={c} frame={frame} i={i} mark={mark} scale={scale} />
+              <ColumnMarks
+                key={c.month}
+                column={c}
+                frame={frame}
+                i={i}
+                mark={drawn}
+                scale={scale}
+              />
             ))}
             {columns.map((c, i) => (
               <text
@@ -314,7 +337,7 @@ export function CashFlowChart({
               strokeLinejoin="round"
               strokeWidth={1.5}
             />
-            {mark === 'dot' &&
+            {drawn === 'dot' &&
               columns.map(
                 (c, i) =>
                   c.lastRate !== null && (
