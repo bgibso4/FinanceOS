@@ -65,6 +65,7 @@ async function loadPeriodTransactions(
       amount: true,
       merchant: true,
       isOffset: true,
+      isOutsideBudget: true,
       tags: true,
       categoryId: true,
       category: { select: { name: true, type: true } },
@@ -163,6 +164,78 @@ function totalsOf(
     else spending += spend;
   }
   return { income, spending };
+}
+
+/** One month's totals in base currency; the `Outside` parts come from outside-budget rows. */
+type MonthBucket = {
+  income: number;
+  incomeOutside: number;
+  spending: number;
+  spendingOutside: number;
+  txCount: number;
+};
+
+/** Income and spending per `YYYY-MM`, by the same rules as `totalsOf`. */
+function bucketByMonth(
+  transactions: PeriodTransaction[],
+  returnAmounts: Map<string, number>,
+  s: CurrencySettings
+) {
+  const buckets: Record<string, MonthBucket> = {};
+  for (const tx of transactions) {
+    const day = dayOf(tx.date);
+    const bucket = (buckets[day.slice(0, 7)] ??= {
+      income: 0,
+      incomeOutside: 0,
+      spending: 0,
+      spendingOutside: 0,
+      txCount: 0,
+    });
+    const amount = Number(tx.amount);
+    const spend = spendOf(
+      amount,
+      tx.category?.type,
+      returnAmounts.get(tx.id) || 0,
+      currencyOf(tx),
+      day,
+      s
+    );
+    bucket.txCount += 1;
+    if (spend === null) {
+      const income = toBase(amount, currencyOf(tx), s, day);
+      bucket.income += income;
+      if (tx.isOutsideBudget) bucket.incomeOutside += income;
+    } else {
+      bucket.spending += spend;
+      if (tx.isOutsideBudget) bucket.spendingOutside += spend;
+    }
+  }
+  return buckets;
+}
+
+export type MonthCashFlow = { month: string } & MonthBucket;
+
+/**
+ * Per-month totals from `start` to `end`, outside-budget rows included and split out. Only
+ * months with at least one counted transaction appear.
+ */
+export async function monthlyCashFlow(
+  prisma: PrismaClient,
+  start: Date,
+  end: Date
+): Promise<MonthCashFlow[]> {
+  const currencySettings = await loadCurrencySettings(prisma);
+  const cashFlowIds = await cashFlowAccountIds(prisma);
+  const { transactions, returnAmounts } = await loadPeriodTransactions(
+    prisma,
+    { startDate: dayOf(start), endDate: dayOf(end), includeOutsideBudget: true },
+    start,
+    end,
+    cashFlowIds
+  );
+  return Object.entries(bucketByMonth(transactions, returnAmounts, currencySettings))
+    .sort(([a], [b]) => (a > b ? 1 : -1))
+    .map(([month, bucket]) => ({ month, ...bucket }));
 }
 
 /** Net spend per category name; uncategorized credits count as income, so are left out. */
@@ -423,23 +496,7 @@ export async function dashboardAnalytics(
     .sort((a, b) => b.amount - a.amount)
     .slice(0, 8);
 
-  const monthBuckets: Record<string, { income: number; spending: number }> = {};
-  for (const tx of transactions) {
-    const month = dayOf(tx.date).slice(0, 7);
-    const bucket = (monthBuckets[month] ??= { income: 0, spending: 0 });
-    const amount = Number(tx.amount);
-    const spend = spendOf(
-      amount,
-      tx.category?.type,
-      returnAmounts.get(tx.id) || 0,
-      currencyOf(tx),
-      dayOf(tx.date),
-      currencySettings
-    );
-    if (spend === null)
-      bucket.income += toBase(amount, currencyOf(tx), currencySettings, dayOf(tx.date));
-    else bucket.spending += spend;
-  }
+  const monthBuckets = bucketByMonth(transactions, returnAmounts, currencySettings);
   const incomeVsSpending = Object.entries(monthBuckets)
     .filter(([, data]) => data.income > 0 || data.spending > 0) // Only show months with activity
     .sort(([a], [b]) => (a > b ? 1 : -1))
