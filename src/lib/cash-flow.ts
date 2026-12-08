@@ -1,4 +1,4 @@
-import { addMonths } from './price-index/months';
+import { addMonths } from './months';
 
 export type MonthSource = 'transactions' | 'backfill' | 'none';
 

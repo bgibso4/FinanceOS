@@ -17,7 +17,7 @@ import {
 } from '@/lib/cash-flow';
 import { fmtMoney } from '@/lib/currency';
 import { fmtCalendarDay, localDay } from '@/lib/dates';
-import { addMonths } from '@/lib/price-index/months';
+import { addMonths } from '@/lib/months';
 import { CashFlowChart } from './cash-flow-chart';
 import { CashFlowTable } from './cash-flow-table';
 import { fmtRate } from './cash-flow-format';

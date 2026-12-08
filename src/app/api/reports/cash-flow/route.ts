@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { firstCountedDay, monthlyCashFlow } from '@/lib/analytics';
 import { localDay, utcMonthRange } from '@/lib/dates';
-import { addMonths } from '@/lib/price-index/months';
+import { addMonths } from '@/lib/months';
 import { YEAR_RANGE, type CashFlowMonth, type CashFlowResponse } from '@/lib/cash-flow';
 
 const querySchema = z.object({

@@ -3,7 +3,7 @@ import { InfoTip } from '@/components/ui/info-tip';
 import { fmtPct } from '@/components/investments/format';
 import { fmtMoment } from '@/lib/dates';
 import type { PriceIndexResponse } from '@/lib/price-index/api';
-import { fmtMonth } from '@/lib/price-index/months';
+import { fmtMonth } from '@/lib/months';
 import { IndexSeries } from '@/lib/price-index/series';
 import { REGION_NAMES, type IndexRegion } from '@/lib/price-index/types';
 import { cn } from '@/lib/cn';

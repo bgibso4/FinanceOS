@@ -1,5 +1,5 @@
-import { addMonths } from './months';
-import type { IndexObservation, MonthKey } from './types';
+import { addMonths, type MonthKey } from '@/lib/months';
+import type { IndexObservation } from './types';
 
 export type IndexRow = {
   month: MonthKey;

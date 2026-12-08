@@ -1,11 +1,10 @@
+import type { MonthKey } from '@/lib/months';
+
 export type IndexRegion = 'US' | 'CA';
 
 export const INDEX_REGIONS: readonly IndexRegion[] = ['US', 'CA'];
 
 export const REGION_NAMES: Record<IndexRegion, string> = { US: 'US', CA: 'Canada' };
-
-/** A calendar month as `YYYY-MM`. Never time-zone converted; sorts as text. */
-export type MonthKey = string;
 
 export interface IndexObservation {
   month: MonthKey;

@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import type { Clock } from '@/lib/clock';
-import { monthOf } from './months';
+import { monthOf } from '@/lib/months';
 import { PriceIndexHistory } from './history';
 import { PriceIndexStore } from './store';
 import type { PriceIndexSource } from './types';

@@ -6,7 +6,7 @@ import { fmtDay, fmtPct, signedTone } from '@/components/investments/format';
 import { BASE_CURRENCIES } from '@/lib/currency';
 import { fmtMoment, localDay } from '@/lib/dates';
 import type { ExchangeRatesResponse } from '@/lib/fx/rate-summary';
-import { fmtMonth } from '@/lib/price-index/months';
+import { fmtMonth } from '@/lib/months';
 import { sendJson } from '@/lib/send-json';
 import { cn } from '@/lib/cn';
 import { ds } from '@/lib/design-system';

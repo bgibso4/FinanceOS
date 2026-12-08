@@ -2,11 +2,9 @@
 
 import React, { useState, type ReactNode } from 'react';
 import { ds } from '@/lib/design-system';
+import { monthKey } from '@/lib/months';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-export const monthValue = (year: number, monthIndex: number) =>
-  `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
 
 /** A step button at its bound: dimmed, with no hover. */
 const STEP_DISABLED =
@@ -116,7 +114,7 @@ export function MonthGrid({
       </div>
       <div className="grid grid-cols-4 gap-2">
         {MONTHS.map((name, idx) => {
-          const monthStr = monthValue(pickerYear, idx);
+          const monthStr = monthKey(pickerYear, idx);
           return (
             <PeriodCell
               key={name}

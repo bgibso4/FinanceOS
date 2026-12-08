@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
-import { INDEX_REGIONS, type IndexObservation, type IndexRegion, type MonthKey } from './types';
+import type { MonthKey } from '@/lib/months';
+import { INDEX_REGIONS, type IndexObservation, type IndexRegion } from './types';
 
 export type StoredIndex = { months: IndexObservation[]; fetchedAt: Date | null };
 

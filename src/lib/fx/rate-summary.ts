@@ -1,5 +1,5 @@
 import { addDays, isoDay } from '@/lib/investments/dates';
-import type { MonthKey } from '@/lib/price-index/types';
+import type { MonthKey } from '@/lib/months';
 
 const WEEKS = 52;
 const MONTHS = 12;

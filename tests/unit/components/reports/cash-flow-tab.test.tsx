@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { resetNavigation, router } from '../../../helpers/navigation';
 import { CashFlowTab } from '@/components/reports/cash-flow-tab';
 import type { CashFlowMonth, CashFlowResponse } from '@/lib/cash-flow';
-import { addMonths } from '@/lib/price-index/months';
+import { addMonths } from '@/lib/months';
 import { monthAnalyticsHref } from '@/lib/analytics-query';
 
 vi.mock('next/navigation', () => import('../../../helpers/navigation'));
