@@ -71,7 +71,6 @@ async function loadPeriodTransactions(
       date: true,
       amount: true,
       merchant: true,
-      isOffset: true,
       isOutsideBudget: true,
       tags: true,
       categoryId: true,
@@ -425,7 +424,7 @@ export async function dashboardAnalytics(
   }
 
   // With an explicit comparison (Analytics), categories spent in only that period are listed
-  // too, at zero now. Without one, home, Reports and trailing-12 keep today's list.
+  // too, at zero now. Without one, home, Reports and Cash Flow keep today's list.
   const listedTotals = compare
     ? {
         ...Object.fromEntries(

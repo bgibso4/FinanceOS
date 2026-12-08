@@ -216,7 +216,7 @@ describe('daily spend and explicit comparison', () => {
       6
     );
 
-    // Without an explicit comparison (home, Reports, trailing-12) the list is as before.
+    // Without an explicit comparison (home, Reports, Cash Flow) the list is as before.
     const without = await dashboardAnalytics(testPrisma, {}, START, END);
     expect(without.netCashflow.prevSpending).toBeCloseTo(140, 6);
     expect(without.spendByCategory.map((c) => c.category)).not.toContain('Travel');
