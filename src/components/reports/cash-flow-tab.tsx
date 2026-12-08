@@ -274,17 +274,20 @@ export function CashFlowTab({
     router.replace(`/reports?${params}`);
   };
 
-  const saveTarget = async (pct: number | null) => {
-    const res = await fetch('/api/settings', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ savingsTargetPct: pct }),
-    });
-    if (!res.ok) {
-      console.error('Failed to save savings target:', res.status);
-      return;
+  const saveTarget = async (pct: number | null): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ savingsTargetPct: pct }),
+      });
+      if (!res.ok) throw new Error(`settings ${res.status}`);
+    } catch (error) {
+      console.error('Failed to save savings target:', error);
+      return false;
     }
     setData((d) => d && { ...d, targetPct: pct });
+    return true;
   };
 
   if (data && data.minYear === null) return <EmptyState onBackfill={onBackfill} />;

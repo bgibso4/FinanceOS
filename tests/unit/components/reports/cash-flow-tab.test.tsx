@@ -18,6 +18,8 @@ type Server = {
 
 let server: Server;
 let patches: unknown[];
+/** Set to make the settings PATCH fail: a status, or 'network' to reject. */
+let settingsFailure: number | 'network' | null;
 let today: string;
 
 /** The route's shape: Feb two years back through Dec, data from minYear up to today's month. */
@@ -48,7 +50,8 @@ function stub() {
     }
     if (u === '/api/settings' && init?.method === 'PATCH') {
       patches.push(JSON.parse(String(init.body)));
-      return new Response('{}');
+      if (settingsFailure === 'network') throw new TypeError('Failed to fetch');
+      return new Response('{}', { status: settingsFailure ?? 200 });
     }
     throw new Error(`unexpected fetch ${init?.method ?? 'GET'} ${u}`);
   }) as unknown as typeof fetch;
@@ -71,6 +74,7 @@ beforeEach(() => {
   setNow(new Date(2026, 11, 8, 12, 0));
   server = { minYear: 2025, targetPct: 30, overrides: {} };
   patches = [];
+  settingsFailure = null;
   stub();
 });
 
@@ -238,6 +242,29 @@ describe('CashFlowTab', () => {
     await user.type(screen.getByRole('spinbutton'), '24.6');
     await user.tab(); // blur saves
     await waitFor(() => expect(patches).toEqual([{ savingsTargetPct: 25 }]));
+  });
+
+  it.each([500, 'network'] as const)('targetSaveFailureStaysEditable (%s)', async (failure) => {
+    settingsFailure = failure;
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderTab();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: /30%/ }));
+    await user.clear(screen.getByRole('spinbutton'));
+    await user.type(screen.getByRole('spinbutton'), '40');
+    await user.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(screen.getByRole('spinbutton')).toHaveAttribute('aria-invalid', 'true')
+    );
+    expect(error).toHaveBeenCalled();
+
+    // Still editable: a retry that succeeds saves and closes.
+    settingsFailure = null;
+    await user.keyboard('{Enter}');
+    await screen.findByRole('button', { name: /40%/ });
+    expect(patches).toEqual([{ savingsTargetPct: 40 }, { savingsTargetPct: 40 }]);
+    error.mockRestore();
   });
 
   it('gapYearNoComparison', async () => {

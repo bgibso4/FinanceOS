@@ -141,6 +141,28 @@ describe('CashFlowTable', () => {
     expect(screen.queryByRole('row', { name: /2025 rate/ })).toBeNull();
   });
 
+  it('januaryYtdShowsDashes', () => {
+    render(
+      <CashFlowTable
+        finished={0}
+        hrefFor={(m) => `/analytics?at=${m}`}
+        inProgress="2026-01"
+        months={data()}
+        year={2026}
+      />
+    );
+    for (const name of [
+      'Income',
+      'Spending',
+      'Saved',
+      'Savings rate',
+      '2025 rate',
+      'Rolling 12 mo',
+    ]) {
+      expect(cells(row(name))[13].textContent).toBe('—');
+    }
+  });
+
   it('lastYearRowShowsRate', () => {
     renderTable(data());
     expect(cells(row('2025 rate'))[1].textContent).toBe('10.0%');

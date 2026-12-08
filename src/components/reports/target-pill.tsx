@@ -17,14 +17,15 @@ function parseTarget(text: string): number | null | undefined {
 
 /**
  * The savings-rate target, edited in place: click to type, Enter or blur saves, Escape cancels.
- * An empty entry clears the target.
+ * An empty entry clears the target. `onSave` resolves false when the save failed; the entry then
+ * stays open, marked invalid, so it can be retried or cancelled.
  */
 export function TargetPill({
   value,
   onSave,
 }: {
   value: number | null;
-  onSave: (pct: number | null) => Promise<void>;
+  onSave: (pct: number | null) => Promise<boolean>;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
@@ -50,8 +51,12 @@ export function TargetPill({
       return;
     }
     settled.current = true;
-    if (pct !== value) await onSave(pct);
-    setDraft(null);
+    if (pct === value || (await onSave(pct))) {
+      setDraft(null);
+      return;
+    }
+    settled.current = false;
+    setInvalid(true);
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {

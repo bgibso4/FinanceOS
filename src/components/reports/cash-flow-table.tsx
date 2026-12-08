@@ -44,7 +44,8 @@ const amount = (c: YearColumn, pick: (m: CashFlowMonth) => number, tone: string)
 /**
  * One year of cash flow, January to December then year to date. Month headers link to
  * `hrefFor(month)` where the month is built from transactions. The in-progress month is shaded,
- * left out of YTD (`finished` months count) and has no rolling value, as in the chart.
+ * left out of YTD (`finished` months count) and has no rolling value, as in the chart. With no
+ * finished month yet (January) the YTD column is all "—".
  */
 export function CashFlowTable({
   year,
@@ -62,6 +63,8 @@ export function CashFlowTable({
   const columns = yearColumns(months, year, inProgress);
   const ytd = yearTotals(months, year, finished);
   const ytdRows = columns.slice(0, finished).flatMap((c) => (c.data ? [c.data] : []));
+  /** The YTD cell, or "—" before the year has a finished month. */
+  const ytdCell = (cell: Cell): Cell => (finished === 0 ? dash : cell);
 
   const showIncomeOutside = columns.some(
     (c) => c.data?.source === 'transactions' && c.data.incomeOutside
@@ -90,7 +93,7 @@ export function CashFlowTable({
       key: 'income',
       label: 'Income',
       month: (c) => amount(c, (m) => m.income, GREEN),
-      ytd: money(ytd.income, GREEN),
+      ytd: ytdCell(money(ytd.income, GREEN)),
     },
     ...(showIncomeOutside
       ? [
@@ -107,7 +110,7 @@ export function CashFlowTable({
       key: 'spending',
       label: 'Spending',
       month: (c) => amount(c, (m) => m.spending, RED),
-      ytd: money(ytd.spending, RED),
+      ytd: ytdCell(money(ytd.spending, RED)),
     },
     ...(showSpendingOutside
       ? [
@@ -124,14 +127,14 @@ export function CashFlowTable({
       key: 'saved',
       label: 'Saved',
       month: (c) => (c.saved === null ? dash : money(c.saved, signTone(c.saved))),
-      ytd: money(ytd.saved, signTone(ytd.saved)),
+      ytd: ytdCell(money(ytd.saved, signTone(ytd.saved))),
     },
     {
       key: 'rate',
       label: 'Savings rate',
       bold: true,
       month: (c) => (c.data ? rate(c.rate, true) : dash),
-      ytd: rate(ytd.rate, true),
+      ytd: ytdCell(rate(ytd.rate, true)),
     },
     ...(showLastYear
       ? [
@@ -140,7 +143,7 @@ export function CashFlowTable({
             label: `${year - 1} rate`,
             muted: true,
             month: (c: YearColumn) => ({ ...rate(c.lastRate), tone: MUTED }),
-            ytd: { ...rate(yearTotals(months, year - 1, finished).rate), tone: MUTED },
+            ytd: ytdCell({ ...rate(yearTotals(months, year - 1, finished).rate), tone: MUTED }),
           },
         ]
       : []),
