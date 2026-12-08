@@ -78,6 +78,7 @@ export function CashFlowTable({
   };
 
   const rows: {
+    key: string;
     label: string;
     muted?: boolean;
     bold?: boolean;
@@ -85,6 +86,7 @@ export function CashFlowTable({
     ytd: Cell;
   }[] = [
     {
+      key: 'income',
       label: 'Income',
       month: (i) => (known(slots[i]) ? money(slots[i]!.income, GREEN) : dash),
       ytd: money(ytd.income, GREEN),
@@ -92,6 +94,7 @@ export function CashFlowTable({
     ...(showIncomeOutside
       ? [
           {
+            key: 'income-outside',
             label: '↳ Outside budget',
             muted: true,
             month: (i: number) => outsideCell(slots[i], slots[i]?.incomeOutside),
@@ -100,6 +103,7 @@ export function CashFlowTable({
         ]
       : []),
     {
+      key: 'spending',
       label: 'Spending',
       month: (i) => (known(slots[i]) ? money(slots[i]!.spending, RED) : dash),
       ytd: money(ytd.spending, RED),
@@ -107,6 +111,7 @@ export function CashFlowTable({
     ...(showSpendingOutside
       ? [
           {
+            key: 'spending-outside',
             label: '↳ Outside budget',
             muted: true,
             month: (i: number) => outsideCell(slots[i], slots[i]?.spendingOutside),
@@ -115,6 +120,7 @@ export function CashFlowTable({
         ]
       : []),
     {
+      key: 'saved',
       label: 'Saved',
       month: (i) =>
         known(slots[i])
@@ -126,6 +132,7 @@ export function CashFlowTable({
       ytd: money(ytd.saved, signTone(ytd.saved)),
     },
     {
+      key: 'rate',
       label: 'Savings rate',
       bold: true,
       month: (i) =>
@@ -135,6 +142,7 @@ export function CashFlowTable({
     ...(showLastYear
       ? [
           {
+            key: 'last-year-rate',
             label: `${year - 1} rate`,
             muted: true,
             month: (i: number) => {
@@ -146,6 +154,7 @@ export function CashFlowTable({
         ]
       : []),
     {
+      key: 'rolling',
       label: 'Rolling 12 mo',
       muted: true,
       month: (i) => ({ text: fmtRate(rollingAt(i)), tone: MUTED }),
@@ -194,7 +203,7 @@ export function CashFlowTable({
         </thead>
         <tbody className="divide-y divide-[var(--border)]">
           {rows.map((r) => (
-            <tr key={r.label}>
+            <tr key={r.key}>
               <td
                 className={cn(
                   'sticky left-0 whitespace-nowrap bg-[var(--bg-primary)] px-3 py-2',

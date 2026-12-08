@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { CashFlowTable } from '@/components/reports/cash-flow-table';
 import { yearTotals, type CashFlowMonth, type MonthSource } from '@/lib/cash-flow';
@@ -64,6 +64,19 @@ describe('CashFlowTable', () => {
     ).toMatch(/^Spending/);
   });
 
+  it('bothOutsideRowsHaveUniqueKeys', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderTable(
+      data([
+        month('2026-03', 10500, 7000, 'transactions', { incomeOutside: 500 }),
+        month('2026-06', 10000, 9830, 'transactions', { spendingOutside: 2830 }),
+      ])
+    );
+    expect(screen.getAllByRole('row', { name: /Outside budget/ })).toHaveLength(2);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
   it('showsIncomeOutsideRowWhenOutsideIncome', () => {
     renderTable(data([month('2026-03', 10500, 7000, 'transactions', { incomeOutside: 500 })]));
     const outside = screen.getByRole('row', { name: /Outside budget/ });
@@ -85,7 +98,11 @@ describe('CashFlowTable', () => {
   it('inProgressShadedAndOutOfYtd', () => {
     const months = data();
     renderTable(months);
-    expect(screen.getByRole('columnheader', { name: /Dec/ }).textContent).toContain('in progress');
+    const dec = screen.getByRole('columnheader', { name: /Dec/ });
+    expect(dec.textContent).toContain('in progress');
+    expect(dec.className).toContain('bg-[var(--bg-secondary)]');
+    expect(cells(row('Income'))[12].className).toContain('bg-[var(--bg-secondary)]');
+    expect(cells(row('Income'))[11].className).not.toContain('bg-[var(--bg-secondary)]');
     const ytd = yearTotals(months, 2026, 11);
     expect(cells(row('Income'))[13].textContent).toBe('$110,000');
     expect(cells(row('Saved'))[13].textContent).toBe('$33,000');
