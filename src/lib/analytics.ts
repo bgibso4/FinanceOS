@@ -213,11 +213,27 @@ function bucketByMonth(
   return buckets;
 }
 
+/** The day of the earliest transaction that counts toward cash flow, or null. */
+export async function firstCountedDay(prisma: PrismaClient): Promise<string | null> {
+  const cashFlowIds = await cashFlowAccountIds(prisma);
+  const first = await prisma.transaction.findFirst({
+    where: {
+      ...buildWhere({ includeOutsideBudget: true }, new Date(0), new Date(Date.UTC(9999, 11, 31))),
+      isTransfer: false,
+      isOffset: false,
+      accountId: { in: cashFlowIds },
+    },
+    orderBy: { date: 'asc' },
+    select: { date: true },
+  });
+  return first ? dayOf(first.date) : null;
+}
+
 export type MonthCashFlow = { month: string } & MonthBucket;
 
 /**
  * Per-month totals from `start` to `end`, outside-budget rows included and split out. Only
- * months with at least one counted transaction appear.
+ * months with at least one counted transaction appear (so `txCount` is always above 0).
  */
 export async function monthlyCashFlow(
   prisma: PrismaClient,

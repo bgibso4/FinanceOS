@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
-import { monthlyCashFlow } from '@/lib/analytics';
+import { firstCountedDay, monthlyCashFlow } from '@/lib/analytics';
 import { localDay, utcMonthRange } from '@/lib/dates';
 import { addMonths } from '@/lib/price-index/months';
 import type { CashFlowMonth, CashFlowResponse } from '@/lib/cash-flow';
@@ -37,17 +37,12 @@ export async function GET(req: NextRequest) {
 
     const [counted, snapshots, settings, firstTx, firstSnapshot] = await Promise.all([
       monthlyCashFlow(prisma, start, end),
-      prisma.monthlySnapshot.findMany({ where: { month: { gte: first, lte: last } } }),
-      prisma.userSettings.findFirst({ select: { savingsTargetPct: true } }),
-      prisma.transaction.findFirst({
-        where: {
-          isTransfer: false,
-          isOffset: false,
-          account: { trackingMode: 'cash_flow' },
-        },
-        orderBy: { date: 'asc' },
-        select: { date: true },
+      prisma.monthlySnapshot.findMany({
+        where: { month: { gte: first, lte: last } },
+        select: { month: true, incomeTotal: true, spendingTotal: true },
       }),
+      prisma.userSettings.findFirst({ select: { savingsTargetPct: true } }),
+      firstCountedDay(prisma),
       prisma.monthlySnapshot.findFirst({
         where: { OR: [{ incomeTotal: { not: 0 } }, { spendingTotal: { not: 0 } }] },
         orderBy: { month: 'asc' },
@@ -63,7 +58,7 @@ export async function GET(req: NextRequest) {
     for (let month = first; month <= last; month = addMonths(month, 1)) {
       const tx = byMonth.get(month);
       const snap = snapshotByMonth.get(month);
-      if (tx && tx.txCount > 0) {
+      if (tx) {
         months.push({
           month,
           income: tx.income,
@@ -85,7 +80,7 @@ export async function GET(req: NextRequest) {
     }
 
     const years = [
-      firstTx ? firstTx.date.getUTCFullYear() : null,
+      firstTx ? Number(firstTx.slice(0, 4)) : null,
       firstSnapshot ? Number(firstSnapshot.month.slice(0, 4)) : null,
     ].filter((y): y is number => y !== null);
 

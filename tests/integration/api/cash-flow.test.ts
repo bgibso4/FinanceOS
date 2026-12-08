@@ -197,6 +197,17 @@ describe('GET /api/reports/cash-flow', () => {
     expect((await load()).minYear).toBeNull();
     await seedOctober();
     expect((await load()).minYear).toBe(2026);
+    // Older rows that do not count must not move the first year
+    await testPrisma.account.create({
+      data: { ...createAccountData({ id: 'inv' }), trackingMode: 'balance_only' },
+    });
+    await testPrisma.transaction.createMany({
+      data: [
+        createTransactionData('inv', { date: day('2023-05-01'), amount: -10 }),
+        createTransactionData('usd', { date: day('2023-06-01'), amount: -10, isTransfer: true }),
+      ],
+    });
+    expect((await load()).minYear).toBe(2026);
     await snapshot('2025-03', 7295, 6880);
     await snapshot('2024-06', 0, 0);
     expect((await load()).minYear).toBe(2025);
