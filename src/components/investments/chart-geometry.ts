@@ -1,3 +1,5 @@
+import { roundPx } from '@/lib/svg-number';
+
 /** `lead`: days of the range before the first point, left empty at the chart's start. */
 export type ChartBox = { width: number; height: number; pad: number; yMin?: number; lead?: number };
 export type ChartGeometry = {
@@ -9,8 +11,6 @@ export type ChartGeometry = {
   min: number;
   span: number;
 };
-
-const r = (n: number) => Number(n.toFixed(2));
 
 /**
  * SVG paths for a value series in a `width × height` box. Each segment is drawn solid when both
@@ -27,8 +27,8 @@ export function chartGeometry(
   const min = Math.min(...values, box.yMin ?? Infinity);
   const span = max - min || 1;
   const xy = points.map((p, i) => ({
-    x: r((((box.lead ?? 0) + i) / ((box.lead ?? 0) + points.length - 1)) * box.width),
-    y: r(box.pad + (1 - (p.value - min) / span) * (box.height - 2 * box.pad)),
+    x: roundPx((((box.lead ?? 0) + i) / ((box.lead ?? 0) + points.length - 1)) * box.width),
+    y: roundPx(box.pad + (1 - (p.value - min) / span) * (box.height - 2 * box.pad)),
   }));
   let solid = '';
   let dashed = '';

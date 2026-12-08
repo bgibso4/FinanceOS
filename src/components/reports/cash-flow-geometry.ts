@@ -1,3 +1,5 @@
+import { roundPx } from '@/lib/svg-number';
+
 /** Margins around the plot: it spans x ∈ [left, width − right], y ∈ [top, height − bottom]. */
 export type Frame = {
   width: number;
@@ -18,7 +20,6 @@ const SINGLE_BAR = { share: 0.5, max: 40 };
 export type Scale = { lo: number; hi: number; y: (rate: number) => number };
 export type Slot = 'single' | 'thisYear' | 'lastYear';
 
-const r = (n: number) => Number(n.toFixed(2));
 const columnWidth = (f: Frame) => (f.width - f.left - f.right) / COLUMNS;
 
 /** −100% to the larger of +80% and the highest rate; `y` clamps its input to that range. */
@@ -74,7 +75,7 @@ export function linePath(rates: (number | null)[], f: Frame, s: Scale): string {
       pen = false;
       return;
     }
-    d += `${pen ? 'L' : 'M'}${r(columnCenter(i, f))},${r(s.y(rate))}`;
+    d += `${pen ? 'L' : 'M'}${roundPx(columnCenter(i, f))},${roundPx(s.y(rate))}`;
     pen = true;
   });
   return d;
