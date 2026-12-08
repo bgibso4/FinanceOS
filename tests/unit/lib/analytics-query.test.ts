@@ -4,6 +4,7 @@ import {
   capped,
   defaultQuery,
   filterParamsFor,
+  monthAnalyticsHref,
   parseAnalyticsQuery,
   tagCostHref,
   toSearchParams,
@@ -213,5 +214,10 @@ describe('outside budget in the query', () => {
 
   it('countsAsAFilter', () => {
     expect(activeFilterCount(on)).toBe(1);
+  });
+
+  it('monthHrefCarriesOutside', () => {
+    expect(monthAnalyticsHref('2026-06', '2026-12-08')).toBe('/analytics?at=2026-06&outside=1');
+    expect(monthAnalyticsHref('2026-12', '2026-12-08')).toBe('/analytics?outside=1');
   });
 });

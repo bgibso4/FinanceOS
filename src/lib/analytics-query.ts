@@ -108,6 +108,16 @@ export function tagCostHref(
   return `/analytics?${toSearchParams(q, today)}`;
 }
 
+/** A link into Analytics showing one month, outside-budget spending included. */
+export function monthAnalyticsHref(month: string, today: string): string {
+  const q: AnalyticsQuery = {
+    ...defaultQuery(today),
+    period: { kind: 'month', anchor: month },
+    outside: true,
+  };
+  return `/analytics?${toSearchParams(q, today)}`;
+}
+
 /** The shared filter parameters for a date range, carrying only the filters in use. */
 export function filterParamsFor(q: AnalyticsQuery, r: DayRange): FilterParams {
   const params: FilterParams = { startDate: r.start, endDate: r.end };
