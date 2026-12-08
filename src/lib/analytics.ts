@@ -33,6 +33,14 @@ export function buildWhere(filters: FilterParams, startDate: Date, endDate: Date
   };
 }
 
+/** The rows cash flow counts: no split parents, transfers or offsets, on these accounts. */
+const countedWhere = (accountIds: string[]) => ({
+  isSplitParent: false,
+  isTransfer: false,
+  isOffset: false,
+  accountId: { in: accountIds },
+});
+
 /**
  * A window's countable rows: cash-flow accounts, no transfers, split parents or offsets,
  * and no outside-budget rows unless the filters ask for them, matching the filters. Offsets
@@ -50,14 +58,13 @@ async function loadPeriodTransactions(
   const rows = await prisma.transaction.findMany({
     where: {
       ...baseWhere,
-      isTransfer: false,
       ...(filters.includeOutsideBudget ? {} : { isOutsideBudget: false }),
       // Intersect any account filter with the cash-flow accounts
-      accountId: {
-        in: baseWhere.accountId
+      ...countedWhere(
+        baseWhere.accountId
           ? (baseWhere.accountId.in as string[]).filter((id) => cashFlowIds.includes(id))
-          : cashFlowIds,
-      },
+          : cashFlowIds
+      ),
     },
     select: {
       id: true,
@@ -75,7 +82,6 @@ async function loadPeriodTransactions(
 
   const transactions = rows.filter(
     (tx) =>
-      !tx.isOffset &&
       // Tags are a JSON string column, so they are matched here rather than in SQL
       matchesTags(tx.tags, filters.tags) &&
       withinDays(dayOf(tx.date), filters.startDate, filters.endDate)
@@ -217,12 +223,7 @@ function bucketByMonth(
 export async function firstCountedDay(prisma: PrismaClient): Promise<string | null> {
   const cashFlowIds = await cashFlowAccountIds(prisma);
   const first = await prisma.transaction.findFirst({
-    where: {
-      ...buildWhere({ includeOutsideBudget: true }, new Date(0), new Date(Date.UTC(9999, 11, 31))),
-      isTransfer: false,
-      isOffset: false,
-      accountId: { in: cashFlowIds },
-    },
+    where: countedWhere(cashFlowIds),
     orderBy: { date: 'asc' },
     select: { date: true },
   });

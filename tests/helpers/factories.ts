@@ -61,6 +61,7 @@ export interface TransactionData {
   externalId?: string;
   importHash?: string;
   isOffset?: boolean;
+  isSplitParent?: boolean;
   linkedTransactionId?: string;
   tripId?: string;
 }

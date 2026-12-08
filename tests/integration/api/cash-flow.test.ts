@@ -205,6 +205,7 @@ describe('GET /api/reports/cash-flow', () => {
       data: [
         createTransactionData('inv', { date: day('2023-05-01'), amount: -10 }),
         createTransactionData('usd', { date: day('2023-06-01'), amount: -10, isTransfer: true }),
+        createTransactionData('usd', { date: day('2023-07-01'), amount: -10, isSplitParent: true }),
       ],
     });
     expect((await load()).minYear).toBe(2026);
