@@ -312,6 +312,7 @@ model UserSettings {
   id           String   @id @default(uuid())
   baseCurrency String   @default("USD")
   inflationRegion String @default("US") // IndexRegion used for inflation-adjusted reports
+  savingsTargetPct Float? // whole percent 0-100; null = no target set
   // Last finished scheduled sync pass; failures is a JSON array of failed step names.
   scheduledSyncFinishedAt DateTime?
   scheduledSyncFailures   String?
