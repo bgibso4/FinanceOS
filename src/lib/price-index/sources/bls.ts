@@ -1,10 +1,10 @@
 import { z } from 'zod';
+import type { MonthKey } from '@/lib/months';
 import {
   PriceIndexSourceError,
   requestAgency,
   type IndexObservation,
   type IndexRegion,
-  type MonthKey,
   type PriceIndexSource,
 } from '../types';
 

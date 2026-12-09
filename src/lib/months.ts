@@ -1,8 +1,14 @@
-import type { MonthKey } from './types';
+/** A calendar month as `YYYY-MM`. Never time-zone converted; sorts as text. */
+export type MonthKey = string;
 
 /** The UTC calendar month a moment falls in. */
 export function monthOf(d: Date): MonthKey {
   return d.toISOString().slice(0, 7);
+}
+
+/** Month `index` (0 = January) of `year`: `monthKey(2026, 0)` → `2026-01`. */
+export function monthKey(year: number, index: number): MonthKey {
+  return `${year}-${String(index + 1).padStart(2, '0')}`;
 }
 
 export function addMonths(m: MonthKey, n: number): MonthKey {

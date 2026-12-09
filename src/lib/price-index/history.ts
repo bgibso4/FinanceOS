@@ -1,7 +1,7 @@
 import { systemClock, type Clock } from '@/lib/clock';
-import { addMonths, monthOf } from './months';
+import { addMonths, monthOf, type MonthKey } from '@/lib/months';
 import type { PriceIndexStore } from './store';
-import type { IndexRegion, MonthKey, PriceIndexSource } from './types';
+import type { IndexRegion, PriceIndexSource } from './types';
 
 /** Months before the last stored one that are read again, because agencies revise them. */
 export const REVISION_MONTHS = 3;

@@ -737,6 +737,32 @@ describe('cloud-sync integration', () => {
       expect((await prisma.userSettings.findFirst())?.inflationRegion).toBe('US');
     });
   });
+
+  describe('savings target', () => {
+    it('roundTripsSavingsTarget', async () => {
+      await prisma.userSettings.create({ data: { savingsTargetPct: 30 } });
+
+      const payload = await exportDatabase();
+      expect(payload.data.settings?.savingsTargetPct).toBe(30);
+
+      await resetTestDb();
+      await importDatabase(payload);
+      expect((await prisma.userSettings.findFirst())?.savingsTargetPct).toBe(30);
+    });
+
+    it('backupWithoutSavingsTargetRestoresNull', async () => {
+      const payload = createTestPayloadData();
+      payload.data.settings = {
+        id: 'old-settings',
+        baseCurrency: 'USD',
+        updatedAt: '2026-10-03T15:30:00.000Z',
+        createdAt: '2026-09-01T00:00:00.000Z',
+      };
+      await importDatabase(await finalizePayload(payload));
+
+      expect((await prisma.userSettings.findFirst())?.savingsTargetPct).toBeNull();
+    });
+  });
 });
 
 // Helper function to create a minimal valid payload

@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cash Flow, around savings</title>
+<meta name="claude:search" content="Design document for redesigning a personal finance Cash Flow report around savings rate. It records an audit of a spending mismatch, decisions on a savings target, year-to-date and last-year comparisons, a rolling 12-month trend, chart and table layout, and testing.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f2f2f7; --surface: #ffffff; --fill: #e9e9ee; --ink: #1c1c1e; --ink-2: #6e6e73; --ink-3: #8a8a8e; --line: #d8d8dc;
+  --tint: #1c1c1e; --on-tint: #ffffff; --soon: #ad500e; --done: #2f7d4f; --info: #3f6fa3; --warn: #a3392f;
+  --serif: "Source Serif 4", "New York", ui-serif, Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #000000; --surface: #1c1c1e; --fill: #2c2c2e; --ink: #f2f2f7; --ink-2: #98989f; --ink-3: #8e8e93;
+    --line: #38383a; --tint: #f2f2f7; --on-tint: #000000; --soon: #f2a65a; --done: #6cc28e; --info: #6f9bd0; --warn: #e58a7f;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #000000; --surface: #1c1c1e; --fill: #2c2c2e; --ink: #f2f2f7; --ink-2: #98989f; --ink-3: #8e8e93;
+  --line: #38383a; --tint: #f2f2f7; --on-tint: #000000; --soon: #f2a65a; --done: #6cc28e; --info: #6f9bd0; --warn: #e58a7f;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; border-radius: 4px; }
+code { font-family: var(--mono); font-size: 0.86em; background: var(--fill); padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere; }
+strong { font-weight: 600; }
+h1, h2, h3 { text-wrap: balance; }
+.layout { display: grid; grid-template-columns: 252px minmax(0, 1fr); gap: 40px; max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+.side { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; padding: 32px 0; display: flex; flex-direction: column; gap: 20px; }
+.brand { font: 700 15px/1.2 var(--serif); }
+.brand span { display: block; font: 400 13px/1.4 var(--sans); color: var(--ink-2); margin-top: 2px; }
+.overall { background: var(--surface); border-radius: var(--r); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.overall b { font: 700 17px/1.2 var(--serif); color: var(--ink); }
+.toc { display: flex; flex-direction: column; gap: 1px; }
+.toc-label { font-size: 12px; font-weight: 600; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; margin: 6px 0 6px 10px; }
+.toc a { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 9px; text-decoration: none; font-size: 14px; line-height: 1.3; color: var(--ink-2); }
+.toc a:hover { background: var(--surface); color: var(--ink); }
+.toc a.active { background: var(--surface); color: var(--ink); font-weight: 600; }
+.toc-n { width: 20px; text-align: right; color: var(--ink-3); font-size: 13px; flex: none; font-variant-numeric: tabular-nums; }
+.theme { align-self: flex-start; background: none; border: 0; color: var(--ink-3); font: 13px var(--sans); cursor: pointer; padding: 4px 10px; }
+.theme:hover { color: var(--ink); }
+main { padding: 48px 0 120px; display: flex; flex-direction: column; gap: 48px; min-width: 0; }
+.eyebrow { font-size: 13px; color: var(--ink-2); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.eyebrow .pill { background: var(--surface); border-radius: 99px; padding: 3px 10px; font-weight: 600; color: var(--ink); }
+h1 { font: 700 44px/1.08 var(--serif); letter-spacing: -0.6px; margin: 12px 0 14px; }
+.goal { font-size: 19px; line-height: 1.5; max-width: 66ch; margin: 0; }
+.meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-top: 24px; }
+.meta div { background: var(--surface); border-radius: var(--r); padding: 14px 16px; font-size: 14px; line-height: 1.5; }
+.meta b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin-bottom: 4px; }
+.stats { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 20px; font-size: 14px; color: var(--ink-2); }
+.stats b { font: 700 20px var(--serif); color: var(--ink); margin-right: 4px; font-variant-numeric: tabular-nums; }
+section > h2 { font: 700 26px/1.2 var(--serif); margin: 0 0 6px; letter-spacing: -0.2px; }
+section > h3.sub { font: 700 19px/1.3 var(--serif); margin: 22px 0 8px; }
+.lede { color: var(--ink-2); margin: 0 0 16px; max-width: 66ch; }
+.decisions { background: var(--surface); border-radius: var(--r); padding: 6px 0; border-left: 4px solid var(--soon); }
+.decisions.agreed { border-left-color: var(--done); }
+.decisions ul { list-style: none; margin: 0; padding: 0; }
+.decision { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; padding: 12px 18px; }
+.decision + .decision { border-top: 1px solid var(--line); }
+.dec-name { font-weight: 600; }
+.dec-id { font: 700 13px var(--serif); color: var(--ink-3); margin-right: 6px; }
+.dec-text { color: var(--ink-2); font-size: 15px; max-width: 70ch; }
+.dec-text strong { color: var(--ink); }
+.trefs { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; flex: none; max-width: 180px; }
+.tref { flex: none; font-size: 13px; font-weight: 600; text-decoration: none; background: var(--fill); padding: 2px 9px; border-radius: 99px; white-space: nowrap; }
+.tref:hover { background: var(--tint); color: var(--on-tint); }
+.card { background: var(--surface); border-radius: var(--r); padding: 6px 20px; }
+.card ul, .card ol { margin: 0; padding: 0; list-style: none; }
+.card > ul > li, .card > ol > li { padding: 11px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.card > ul > li:first-child, .card > ol > li:first-child { border-top: 0; }
+.card li ul { list-style: disc; padding-left: 20px; margin: 6px 0 0; }
+.card li ul li { padding: 2px 0; border: 0; color: var(--ink-2); }
+.card li ul li strong { color: var(--ink); }
+.numbered { counter-reset: f; }
+.numbered > li { counter-increment: f; display: grid; grid-template-columns: 28px 1fr; gap: 6px; }
+.numbered > li::before { content: counter(f); font: 700 17px/1.4 var(--serif); color: var(--soon); }
+table.md { border-collapse: collapse; width: 100%; font-size: 14px; background: var(--surface); border-radius: var(--r); overflow: hidden; }
+table.md th, table.md td { text-align: left; vertical-align: top; padding: 10px 14px; border-top: 1px solid var(--line); }
+table.md th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); border-top: 0; }
+table.md td:first-child { font-weight: 600; white-space: nowrap; }
+.chip { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; vertical-align: 1px; white-space: nowrap; }
+.chip.mine { color: var(--soon); background: color-mix(in srgb, var(--soon) 13%, transparent); }
+.chip.agreed { color: var(--done); background: color-mix(in srgb, var(--done) 13%, transparent); }
+.chip.route { color: var(--info); background: color-mix(in srgb, var(--info) 13%, transparent); font-family: var(--mono); font-weight: 500; }
+.callout { background: var(--surface); border-radius: var(--r); padding: 14px 18px; border-left: 4px solid var(--warn); font-size: 15px; margin-top: 12px; }
+.callout b:first-child { display: block; margin-bottom: 4px; }
+.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.col { background: var(--surface); border-radius: var(--r); padding: 14px 16px; font-size: 14px; }
+.col h3 { font: 600 12px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin: 0 0 8px; }
+.col ul { margin: 0; padding-left: 16px; } .col li { margin: 5px 0; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; gap: 0; padding: 0 16px; }
+  .side { position: static; height: auto; padding: 24px 0 0; }
+  .toc { display: none; }
+  h1 { font-size: 34px; }
+  .cols { grid-template-columns: 1fr; }
+  .decision { flex-direction: column; gap: 8px; }
+  .trefs { justify-content: flex-start; max-width: none; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="side" aria-label="Sections">
+    <div class="brand">FinanceOS<span>Design · Cash Flow, around savings</span></div>
+    <div class="overall"><span>Status</span><b>Mock approved</b><span>Next: your OK on this doc, then the plan</span></div>
+    <nav class="toc" aria-label="Sections">
+      <div class="toc-label">Overview</div>
+      <a href="#audit"><span class="toc-n"></span><span>The audit</span></a>
+      <a href="#mine"><span class="toc-n"></span><span>My calls</span></a>
+      <a href="#agreed"><span class="toc-n"></span><span>Agreed with you</span></a>
+      <a href="#scope"><span class="toc-n"></span><span>Scope</span></a>
+      <a href="#approaches"><span class="toc-n"></span><span>Approaches</span></a>
+      <div class="toc-label">Design</div>
+      <a href="#numbers"><span class="toc-n">1</span><span>The numbers</span></a>
+      <a href="#data"><span class="toc-n">2</span><span>Data and target</span></a>
+      <a href="#top"><span class="toc-n">3</span><span>Stepper and metric strip</span></a>
+      <a href="#chart"><span class="toc-n">4</span><span>Chart</span></a>
+      <a href="#table"><span class="toc-n">5</span><span>Month-by-month table</span></a>
+      <a href="#states"><span class="toc-n">6</span><span>Edge states</span></a>
+      <div class="toc-label">Build</div>
+      <a href="#builder"><span class="toc-n"></span><span>Left to the builder</span></a>
+      <a href="#testing"><span class="toc-n"></span><span>Testing</span></a>
+      <a href="#later"><span class="toc-n"></span><span>Later</span></a>
+    </nav>
+    <button class="theme" type="button" id="theme">◐ Light / dark</button>
+  </aside>
+  <main>
+    <header>
+      <div class="eyebrow"><span class="pill">Design</span><span>Written 2026-12-08</span><span>·</span><span>project · three mock rounds · builder-checked · not started</span></div>
+      <h1>Cash Flow, around "am I saving enough?"</h1>
+      <p class="goal">Reports → Cash Flow showed $12,869 of spending for Nov 2026 while the rest of the app showed $9,989. The audit found no maths bug: Cash Flow counts outside-budget one-offs on purpose, but never said so. Rather than patch the label, this redesigns the page around the one question it is for: <strong>am I saving enough?</strong> It measures your savings rate against a target you set and against the same months last year, year to date and month by month, with a quiet rolling 12-month trend underneath.</p>
+      <div class="meta">
+        <div><b>Where</b>Branch <code>feat/cash-flow-savings</code> off <code>main</code>. One PR against <code>main</code>.</div>
+        <div><b>Builds on</b><code>loadPeriodTransactions</code> / <code>totalsOf</code> in <code>src/lib/analytics.ts</code>, <code>PeriodStepper</code>, the Dashboard metric strip in <code>src/app/page.tsx</code>, <code>UserSettings</code>.</div>
+        <div><b>Approved mock</b><code>~/Documents/FinanceOS-design-archive/design-mocks/cash-flow-savings.html</code> (top section, "A + C") · <a href="https://claude.ai/artifact/JrJgqnj1X348qztLN1DrLZ">artifact</a></div>
+      </div>
+    </header>
+
+    <section id="audit">
+      <h2>The audit</h2>
+      <div class="card"><ul>
+        <li><b>The gap is exactly two transactions.</b> $12,869 − $9,989 = $2,880.07: the photographer Zelle ($1,550.00) and Lombardi Catering ($1,330.07) on Nov 13, both marked <em>Outside budget</em>.</li>
+        <li><b>It's by design.</b> <code>/api/reports/trailing-12-months</code> passes <code>includeOutsideBudget: true</code>; the Dashboard, Analytics (toggle off) and Monthly Detail leave those rows out. This is M1 of the <a href="2026-11-13-outside-budget-design.html">outside-budget design</a>: Cash Flow answers "how much did I actually keep?", so one-offs count. The test <code>cashFlowIncludesIt</code> locks it in.</li>
+        <li><b>The real problem</b> was that the page never showed it. This design keeps one-offs in (A2) and shows them as their own row, so the two numbers reconcile on sight.</li>
+        <li><b>Noticed along the way:</b> 2026 runs at −11.8% year to date (−$11,602), against 20.5% for the same months of 2025. That includes $14.4k of one-offs. Most months' income is flat at about $7–8.5k. Worth a check that no income lands in an account Cash Flow doesn't count. Not part of this work.</li>
+      </ul></div>
+    </section>
+
+    <section id="mine">
+      <h2>My calls</h2>
+      <p class="lede">Decisions I made that you didn't weigh in on directly. Each is easy to change now; veto any you don't like.</p>
+      <div class="decisions"><ul>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M1</span>The target lives in your settings, set on the page <a class="chip mine" href="#data">§2</a></div><div class="dec-text">New field <code>UserSettings.savingsTargetPct</code> (nullable, whole percent). Edited from the "Target savings rate" pill on Cash Flow; nowhere else. Not a Goal: Goals track dollar amounts for a category, tag or account. Starts empty. With no target, the target line and "vs target" lines are hidden and the pill reads "Set a target".</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M2</span>Year to date counts finished months <a class="chip mine" href="#numbers">§1</a></div><div class="dec-text">The current month shows shaded as "in progress" and stays out of the YTD figures and the rolling line until it ends, so a half-month doesn't swing the headline. "vs last year" compares the same finished months (today: Jan–Nov 2026 vs Jan–Nov 2025). A past year counts all twelve months. "Now" is the browser's local date (the app's date rule): the page works out the in-progress month and the latest year itself; the server doesn't decide.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M3</span>No income means no rate, not 0% <a class="chip mine" href="#numbers">§1</a></div><div class="dec-text">A month with zero income shows "—" for its rate and gets no bar; its dollars still count in YTD and rolling totals. The current code reports 0%, which reads as "saved nothing".</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M4</span>Chart floor at −100% <a class="chip mine" href="#chart">§4</a></div><div class="dec-text">The y-axis runs from −100% to the larger of +80% and the highest value. A bar below −100% stops at the floor with its real value printed under it, so one terrible month doesn't flatten the rest.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M5</span>Clicking a month opens it in Analytics, one-offs on <a class="chip mine" href="#table">§5</a></div><div class="dec-text">A month's column header in the table, or its column on the chart, opens Analytics for that month with "Incl. outside budget" turned on, so the totals match what you clicked. Hand-entered or empty months aren't links, because Analytics has nothing to show for them.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M6</span>One new endpoint, one query <a class="chip mine" href="#data">§2</a></div><div class="dec-text"><code>GET /api/reports/cash-flow?year=YYYY</code> replaces <code>trailing-12-months</code>, which runs the full dashboard calculation twelve times in a row. It loads the transactions once and buckets them by month with the same rules as the Dashboard.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M7</span>Hand-drawn SVG, not Recharts <a class="chip mine" href="#chart">§4</a></div><div class="dec-text">The chart is drawn in SVG from a small pure geometry module, like the investments value chart (<code>chart-geometry.ts</code>). Paired bars, a crosshair and a clamped axis are easier to get pixel-right by hand, it keeps another direct Recharts import out of the app, and the geometry is unit-testable.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M8</span>Share the Dashboard's metric strip <a class="chip mine" href="#top">§3</a></div><div class="dec-text">The strip and <code>ChangeIndicator</code> are written inline in the Dashboard page. Move them into <code>src/components/ui/metric-strip.tsx</code> as <code>MetricStrip</code> (the joined grid) and <code>MetricCell</code> (label, value, optional value tone, change line, footnote, extra content such as the target track). <code>ChangeIndicator</code> becomes general: it takes a signed change, a formatter and a suffix, so it can say "↑ 4.2%" on the Dashboard and "↓ 41.8 pts below target" here. Net Worth keeps its gold number through the tone prop. The Dashboard must look unchanged.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M9</span>The bar/dot choice is remembered <a class="chip mine" href="#chart">§4</a></div><div class="dec-text">The "Last year: paired bar / dot" switch remembers your pick in this browser. Paired bar is the default.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M10</span>Empty bits disappear <a class="chip mine" href="#states">§6</a></div><div class="dec-text">With no data for last year, the last-year legend entry, markers and table row are left out. The rolling line needs two points to draw; the rolling card shows "—" with "Needs 12 months of history". The Outside budget row shows only in years that have one-offs or hand-entered months.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M11</span>What counts as a month with data <a class="chip mine" href="#numbers">§1</a></div><div class="dec-text">A month has data if it has counted transactions, or a snapshot with non-zero income or spending. The month-close job also writes 0/0 snapshots for empty months, and those count as no data: they don't move the first year, don't show as hand-entered, and break the rolling 12-month run.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M12</span>Backfill and the Monthly tab stay as they are <a class="chip mine" href="#scope">Scope</a></div><div class="dec-text">"Backfill historical" keeps its button and modal. Reports → Monthly isn't touched.</div></div></li>
+      </ul></div>
+    </section>
+
+    <section id="agreed">
+      <h2>Agreed with you</h2>
+      <div class="decisions agreed"><ul>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A1</span>The page answers "am I saving enough?"</div><div class="dec-text">How much you're saving, and which way it's going. Diagnosing a bad month happens in Analytics, reached by clicking the month.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A2</span>One-offs count, and you can see them</div><div class="dec-text">Outside-budget rows stay in Cash Flow's totals, with their own indented "Outside budget" row under Spending.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A3</span>"Enough" means a target % and last year</div><div class="dec-text">A savings-rate target you set, and the same period a year earlier.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A4</span>Year to date and month by month</div><div class="dec-text">Both, on one page.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A5</span>Layout: A + C</div><div class="dec-text">The calendar-year view (A) with C's rolling 12-month trend.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A6</span>Rolling 12 months is secondary</div><div class="dec-text">A thin grey line, no dots, under the bars. Plus a card and a quiet table row.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A7</span>A crosshair, not dot tooltips</div><div class="dec-text">Hovering anywhere snaps to the nearest month: a fine vertical line, a faint column, and one small card with that month's figures.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A8</span>Last year as paired bars, or a dot</div><div class="dec-text">Paired bars side by side by default, with a switch to a solid dot.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A9</span>A year stepper that keeps working</div><div class="dec-text">‹ [2026 ▾] ›, the app's <code>PeriodStepper</code>, bounded by your first year with data and this year. 2027 just works.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A10</span>Headline figures match the app</div><div class="dec-text">The Dashboard's metric strip: neutral numbers, colour only in the small ↑/↓ line.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A11</span>"How do I improve it?" comes later</div><div class="dec-text">Not in this work. See <a href="#later">Later</a>.</div></div></li>
+      </ul></div>
+    </section>
+
+    <section id="scope">
+      <h2>Scope</h2>
+      <div class="cols">
+        <div class="col"><h3>Goals</h3><ul>
+          <li>See at a glance whether you're on target this year</li>
+          <li>Compare each month with the same month last year</li>
+          <li>See the long trend without it competing with the months</li>
+          <li>Cash Flow and the Dashboard reconcile on sight</li>
+        </ul></div>
+        <div class="col"><h3>Non-goals</h3><ul>
+          <li>Suggestions for improving the rate</li>
+          <li>Changing what counts as outside budget, or the Monthly tab</li>
+          <li>Changing backfill</li>
+        </ul></div>
+        <div class="col"><h3>Anti-goals</h3><ul>
+          <li>Cash Flow numbers that disagree with the Dashboard plus one-offs</li>
+          <li>A new look for headline figures, unlike the rest of the app</li>
+          <li>A year picker that needs code changes each January</li>
+        </ul></div>
+      </div>
+    </section>
+
+    <section id="approaches">
+      <h2>Approaches</h2>
+      <table class="md">
+        <tr><th>Approach</th><th>Trade-off</th><th>Outcome</th></tr>
+        <tr><td>Drop one-offs from Cash Flow</td><td>Numbers agree everywhere, but Cash Flow overstates what you kept in a wedding year</td><td>Rejected</td></tr>
+        <tr><td>Keep the page; add an Outside budget row</td><td>Fixes the confusion, doesn't answer "am I saving enough?"</td><td>Superseded by the redesign</td></tr>
+        <tr><td>A · Calendar year</td><td>Target, last year and months in one picture; long trend hidden</td><td>Base</td></tr>
+        <tr><td>B · Running-total race</td><td>Clear "ahead or behind" in dollars; months hard to see</td><td>Rejected</td></tr>
+        <tr><td>C · Full history</td><td>Best long trend; month vs same month last year is hard</td><td>Rolling line kept</td></tr>
+        <tr><td>A + C</td><td>A's year view with C's rolling line as a quiet secondary layer</td><td><strong>Chosen</strong></td></tr>
+      </table>
+    </section>
+
+    <section id="numbers">
+      <h2>1 · The numbers</h2>
+      <div class="card"><ul>
+        <li><b>Income, spending, outside budget</b> per month come from the same rows and rules as <code>dashboardAnalytics</code> with <code>includeOutsideBudget: true</code>: cash-flow accounts, no transfers, no split parents, offsets netted against their purchase, everything in base currency. <b>Outside budget</b> is the part of spending from <code>isOutsideBudget</code> rows. Outside-budget income (a refund or gift) gets its own indented row under Income, shown only when non-zero in the year.</li>
+        <li><b>Saved</b> = income − spending. <b>Savings rate</b> = saved ÷ income; "—" when income is zero (M3).</li>
+        <li><b>YTD</b> sums income and spending over the year's finished months (M2) and divides; never an average of monthly rates.</li>
+        <li><b>Rolling 12 months</b> for month <i>m</i> = (Σ income − Σ spending) ÷ Σ income over <i>m</i> and the 11 months before it. Drawn only where all 12 months have data, and never for the in-progress month.</li>
+        <li><b>Hand-entered months:</b> a month with no counted transactions uses its <code>MonthlySnapshot</code> if that has non-zero income or spending (M11). This changes today's rule slightly: today the route falls back whenever income and spending both come to zero. Its outside-budget cells show "—". Auto-created snapshots from <code>close-month</code> leave one-offs out, so a month that has transactions is always calculated from them, never from its snapshot.</li>
+        <li><b>Check:</b> for every month, Cash Flow spending − Outside budget must equal the Dashboard's spending for that month. Tested (see Testing).</li>
+      </ul></div>
+    </section>
+
+    <section id="data">
+      <h2>2 · Data and target</h2>
+      <div class="card"><ul>
+        <li><b>Endpoint</b> <code>GET /api/reports/cash-flow?year=YYYY</code> (Zod-validated; defaults to this year). Returns <code>{ year, minYear, targetPct, months: [...] }</code>; the latest year and the in-progress month come from the browser's date (M2). <code>months</code> covers Jan of the year before minus 11 months through Dec of the year, so the client has last year's months and everything the rolling line needs. Each month: <code>month, income, incomeOutside, spending, spendingOutside, source: 'transactions' | 'backfill' | 'none'</code> (M11). Rates and YTD are worked out by a pure module (below), not by the route.</li>
+        <li><b>Shared maths</b> in <code>src/lib/cash-flow.ts</code>: pure functions for rate, YTD, rolling 12 and the in-progress rule, used by the page and tested on their own.</li>
+        <li><b>Loading</b>: one <code>loadPeriodTransactions</code> call over the whole range, bucketed by month with <code>spendOf</code>/<code>toBase</code>, the way <code>dashboardAnalytics</code> builds its monthly trend (<code>analytics.ts</code> ~427–444). Today none of these are exported, and the row select has no <code>isOutsideBudget</code>: add the field to the select and expose one exported function (e.g. <code>monthlyCashFlow(prisma, start, end)</code>) from <code>analytics.ts</code> rather than exporting the internals. Snapshots loaded in one query for months without transactions.</li>
+        <li><b>Target</b>: <code>savingsTargetPct Float?</code> on <code>UserSettings</code>, applied with <code>prisma db push</code> (<code>migrate dev</code> fails on this database). Read and written through <code>/api/settings</code>, whose schema today accepts only <code>baseCurrency</code> and <code>inflationRegion</code>; add the field, validated 0–100 or null. Cloud sync needs it in three places: the payload schema (<code>cloud-sync/types.ts</code>), the export and the import (<code>cloud-sync/sync.ts</code>), with null as the default for older backups.</li>
+        <li><b>Retire</b> <code>/api/reports/trailing-12-months</code> and move <code>cashFlowIncludesIt</code> to the new route.</li>
+      </ul></div>
+    </section>
+
+    <section id="top">
+      <h2>3 · Stepper and metric strip</h2>
+      <div class="card"><ul>
+        <li><b>Top row:</b> <code>PeriodStepper</code> on the left showing the year, with the existing <code>YearList</code> (newest first, <code>minYear</code>…this year) when you click it. › is disabled at this year. ‹ is disabled at <code>minYear</code>: <code>PeriodStepper</code> has no <code>prevDisabled</code> prop yet, so add one (optional, default false, so Analytics is unaffected). The year is in the URL (<code>?tab=cash-flow&amp;year=2026</code>). Right side: "Target savings rate [30% ✎]", which turns into a small number input on click (Enter or blur saves, Esc cancels), then "Backfill historical".</li>
+        <li><b>Metric strip</b> (shared component, M8), four cells: number in neutral ink (the Dashboard's Net Worth stays gold), small ↑/↓ change line in green or red, muted footnote.
+          <ul>
+            <li><strong>Savings rate · YTD</strong>: −11.8%. "↓ 41.8 pts below target". A thin track with the target marked. "Jan–Nov · target 30%".</li>
+            <li><strong>Saved · YTD</strong>: −$11,602. "↓ $40,991 short of target" (gap to target% × YTD income). "$97,963 in · $109,565 out".</li>
+            <li><strong>Savings rate · last year</strong> (labelled with the year): 20.5%. "↓ 32.3 pts this year". "Same months, Jan–Nov 2025".</li>
+            <li><strong>Rolling 12 months</strong>: −10.9%. "↑/↓ x pts vs a year earlier" when that exists. "Dec 2025 – Nov 2026".</li>
+          </ul></li>
+        <li>For a past year, "YTD" reads "Full year" and covers Jan–Dec.</li>
+      </ul></div>
+    </section>
+
+    <section id="chart">
+      <h2>4 · Chart</h2>
+      <div class="card"><ul>
+        <li><b>Bars:</b> one column per month. This year's bar is green at or above zero, red below; the in-progress month is drawn at about a third of the opacity. Last year sits as a paired grey bar on its left, or a solid grey dot with a thin card-coloured ring (M9 switch, top right of the panel, next to the legend).</li>
+        <li><b>Target:</b> a dashed accent line labelled "30% target" at the left end.</li>
+        <li><b>Rolling 12 months:</b> a 1.5px grey line through the month centres, no dots, drawn above the bars.</li>
+        <li><b>Crosshair:</b> anywhere over the plot snaps to the nearest month: a 1px vertical line, a faint full-height column, and a card beside the line (flips left near the right edge) with the month, this year's rate, last year's, rolling 12, and saved. It disappears on leaving. Touch: tap a column to show it. Clicking a column opens Analytics (M5).</li>
+        <li><b>Axis</b> as M4; gridlines at −100, −50, 0, 50%. Drawn at the real pixel width and redrawn on resize. Under 600px, month labels shorten to one letter.</li>
+      </ul></div>
+    </section>
+
+    <section id="table">
+      <h2>5 · Month-by-month table</h2>
+      <div class="card"><ul>
+        <li><b>Columns:</b> Jan–Dec then YTD; the in-progress month shaded with "in progress" under its name. Month headers link to Analytics (M5).</li>
+        <li><b>Rows:</b> Income (green) · ↳ Outside budget, if any · Spending (red) · ↳ Outside budget · Saved (green/red) · <b>Savings rate</b> (bold) · last year's rate (muted) · Rolling 12 mo (muted). "·" means none that month; "—" means not known (hand-entered month or no data).</li>
+        <li>Scrolls sideways on narrow screens with the row names fixed on the left, like the current table.</li>
+      </ul></div>
+    </section>
+
+    <section id="states">
+      <h2>6 · Edge states</h2>
+      <div class="card"><ul>
+        <li><b>No target set:</b> no target line, no "vs target" lines or track; pill reads "Set a target".</li>
+        <li><b>First year with data:</b> no last-year markers, legend entry or row; third card shows "—" / "No 2024 data" (M10).</li>
+        <li><b>January:</b> no finished months yet. The strip shows "—" with "Year starts after January"; the chart and table still show January in progress.</li>
+        <li><b>No data at all:</b> one calm empty card pointing to Backfill historical.</li>
+        <li><b>Loading:</b> the strip and chart keep their size with muted placeholders, so the page doesn't jump.</li>
+      </ul></div>
+    </section>
+
+    <section id="builder">
+      <h2>Left to the builder</h2>
+      <div class="card"><ul>
+        <li>Component split inside <code>src/components/reports/</code>, and moving the Cash Flow tab out of <code>reports/page.tsx</code> into its own component.</li>
+        <li>How the target pill's input looks while editing, within the existing <code>Input</code> styles.</li>
+        <li>Exact crosshair card spacing and animation (one short fade, off under reduced motion).</li>
+      </ul></div>
+    </section>
+
+    <section id="testing">
+      <h2>Testing</h2>
+      <div class="card"><ul>
+        <li><b>Unit</b> (<code>cash-flow.ts</code>): rate with zero income, YTD over finished months only, rolling 12 needs all twelve, in-progress rule at month and year edges, past-year "full year".</li>
+        <li><b>Unit</b> (chart geometry): clamping, paired-bar offsets, nearest-month hit test, tooltip flip.</li>
+        <li><b>Integration</b> (route): outside-budget rows counted and split out; hand-entered months used only when there are no transactions; and for each month, spending − outside budget equals <code>dashboardAnalytics</code>' spending for that month.</li>
+        <li><b>Component:</b> stepper bounds, no-target state, first-year state, bar/dot switch remembered; Dashboard metric strip unchanged after the move.</li>
+        <li><b>In the browser</b> on a dev server on a spare port: 2025 and 2026, both themes, a phone-width window. Don't run <code>npm run build</code> while the production server is running; remind Ben to rebuild it after merge.</li>
+      </ul></div>
+    </section>
+
+    <section id="later">
+      <h2>Later</h2>
+      <div class="card"><ul>
+        <li><b>"How could I improve it?"</b> A way to dig into what's holding the rate back (categories growing year over year, one-offs, income changes). The crosshair card and month click-through are the natural places to hang it.</li>
+      </ul></div>
+    </section>
+  </main>
+</div>
+<script>
+(function () {
+  var btn = document.getElementById('theme');
+  btn.addEventListener('click', function () {
+    var r = document.documentElement;
+    var dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    r.dataset.theme = dark ? 'light' : 'dark';
+  });
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+  var map = {};
+  links.forEach(function (a) { map[a.getAttribute('href').slice(1)] = a; });
+  if (!('IntersectionObserver' in window)) return;
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (a) { a.classList.remove('active'); });
+        var a = map[e.target.id]; if (a) a.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-20% 0px -70% 0px' });
+  document.querySelectorAll('main section[id]').forEach(function (s) { io.observe(s); });
+})();
+</script>
+</body>
+</html>

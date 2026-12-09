@@ -152,6 +152,7 @@ export const UserSettingsExportSchema = z.object({
   id: z.string(),
   baseCurrency: z.string(),
   inflationRegion: z.string().optional(), // absent in backups made before monthly price indexes
+  savingsTargetPct: z.number().nullable().optional(), // absent in backups made before the savings target
   updatedAt: z.string(), // ISO 8601
   createdAt: z.string(), // ISO 8601
 });

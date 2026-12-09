@@ -7,6 +7,7 @@ import { INDEX_REGIONS } from '@/lib/price-index/types';
 const patchSchema = z.object({
   baseCurrency: z.enum(BASE_CURRENCIES.map((c) => c.code) as [string, ...string[]]).optional(),
   inflationRegion: z.enum(INDEX_REGIONS as [string, ...string[]]).optional(),
+  savingsTargetPct: z.number().min(0).max(100).nullable().optional(),
 });
 
 export async function GET() {

@@ -62,4 +62,27 @@ describe('PATCH /api/settings', () => {
     expect(res.status).toBe(400);
     expect(await prisma.userSettings.findFirst()).toBeNull();
   });
+
+  it('savesTargetAndClears', async () => {
+    await patch({ baseCurrency: 'EUR' });
+    expect((await patch({ savingsTargetPct: 30 })).status).toBe(200);
+    expect(await prisma.userSettings.findFirst()).toMatchObject({
+      savingsTargetPct: 30,
+      baseCurrency: 'EUR',
+    });
+    await patch({ inflationRegion: 'CA' });
+    expect((await prisma.userSettings.findFirst())?.savingsTargetPct).toBe(30);
+    expect((await patch({ savingsTargetPct: null })).status).toBe(200);
+    expect(await prisma.userSettings.findFirst()).toMatchObject({
+      savingsTargetPct: null,
+      baseCurrency: 'EUR',
+    });
+  });
+
+  it('rejectsTargetOutOfRange', async () => {
+    expect((await patch({ savingsTargetPct: 101 })).status).toBe(400);
+    expect((await patch({ savingsTargetPct: -1 })).status).toBe(400);
+    expect((await patch({ savingsTargetPct: 0 })).status).toBe(200);
+    expect((await patch({ savingsTargetPct: 100 })).status).toBe(200);
+  });
 });

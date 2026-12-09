@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { MonthGrid, PeriodStepper, YearList, monthValue } from './period-stepper';
+import { monthKey } from '@/lib/months';
+import { MonthGrid, PeriodStepper, YearList } from './period-stepper';
 
 type PeriodPickerProps = {
   mode: 'month' | 'year';
@@ -26,7 +27,7 @@ export function PeriodPicker({ mode, value, onChange, minYear, maxYear, now }: P
 
   const step = (delta: number) =>
     mode === 'month'
-      ? ((d) => monthValue(d.getFullYear(), d.getMonth()))(new Date(year, month - 1 + delta))
+      ? ((d) => monthKey(d.getFullYear(), d.getMonth()))(new Date(year, month - 1 + delta))
       : String(year + delta);
 
   const nextIsFuture =

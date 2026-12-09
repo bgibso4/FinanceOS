@@ -9,7 +9,7 @@ import { Modal } from '@/components/ui/modal';
 import { Select } from '@/components/ui/select';
 import { ds } from '@/lib/design-system';
 import { adjustSnapshotsForInflation } from '@/lib/inflation';
-import { fmtMonth } from '@/lib/price-index/months';
+import { fmtMonth } from '@/lib/months';
 import { IndexSeries } from '@/lib/price-index/series';
 import type { PriceIndexResponse } from '@/lib/price-index/api';
 import { FORECAST_STRATEGIES, getStrategy } from '@/lib/forecasting';

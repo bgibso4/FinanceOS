@@ -1,4 +1,4 @@
-import { monthOf } from '@/lib/price-index/months';
+import { monthOf } from '@/lib/months';
 import type { IndexSeries } from '@/lib/price-index/series';
 
 type Snapshot = {

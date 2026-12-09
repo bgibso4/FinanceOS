@@ -16,7 +16,7 @@ vi.mock('@/lib/prisma', () => ({
 }));
 
 import { dashboardAnalytics, monthlySnapshot, spendingByTag } from '@/lib/analytics';
-import { GET as getTrailing } from '@/app/api/reports/trailing-12-months/route';
+import { GET as getCashFlow } from '@/app/api/reports/cash-flow/route';
 import { GET as getDaily } from '@/app/api/analytics/daily/route';
 
 const START = new Date(Date.UTC(2026, 9, 1));
@@ -90,8 +90,8 @@ describe('where outside-budget rows count', () => {
   });
 
   it('cashFlowIncludesIt', async () => {
-    const res = await getTrailing(
-      new NextRequest('http://localhost/api/reports/trailing-12-months?month=2026-10')
+    const res = await getCashFlow(
+      new NextRequest('http://localhost/api/reports/cash-flow?year=2026')
     );
     const { months } = await res.json();
     expect(months.find((m: { month: string }) => m.month === '2026-10').spending).toBe(1540);

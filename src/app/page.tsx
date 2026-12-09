@@ -7,7 +7,7 @@ import { ChartRenderer } from '@/components/chart-renderer';
 import { FilterRibbon } from '@/components/filter-ribbon';
 import { DashboardPayload, ChartSpec } from '@/lib/types';
 import { loadPinned } from '@/lib/pinned';
-import { ds } from '@/lib/design-system';
+import { ChangeIndicator, MetricCell, MetricStrip } from '@/components/ui/metric-strip';
 
 const formatCurrency = (amount: number) => {
   return new Intl.NumberFormat('en-US', {
@@ -18,38 +18,11 @@ const formatCurrency = (amount: number) => {
   }).format(amount);
 };
 
+const formatPercent = (v: number) => `${v.toFixed(1)}%`;
+
 const calcChange = (current: number, previous: number) => {
   if (previous === 0) return current > 0 ? 100 : 0;
   return ((current - previous) / previous) * 100;
-};
-
-const ChangeIndicator = ({
-  current,
-  previous,
-  inverted = false,
-  suffix = '%',
-}: {
-  current: number;
-  previous: number;
-  inverted?: boolean;
-  suffix?: string;
-}) => {
-  const change = calcChange(current, previous);
-  const isPositive = inverted ? change < 0 : change > 0;
-  const isNeutral = Math.abs(change) < 1;
-
-  if (isNeutral) {
-    return <span className={`text-xs ${ds.text.muted}`}>No change</span>;
-  }
-
-  return (
-    <span
-      className={`text-xs font-medium font-mono ${isPositive ? 'text-[var(--green)]' : 'text-[var(--red)]'}`}
-    >
-      {change > 0 ? '↑' : '↓'} {Math.abs(change).toFixed(1)}
-      {suffix}
-    </span>
-  );
 };
 
 const Sparkline = ({ data, color = '#9a7a58' }: { data: number[]; color?: string }) => {
@@ -168,98 +141,83 @@ function DashboardPageContent() {
         <FilterRibbon />
       </Suspense>
 
-      {/* Joined Metric Strip */}
-      <div
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px rounded-xl overflow-hidden"
-        style={{ background: 'var(--border)' }}
-      >
-        {/* Net Worth */}
-        <div className="bg-[var(--bg-card)] px-7 pt-6 pb-5 transition-colors hover:bg-[var(--bg-elevated)]">
-          <div className="text-[11px] font-medium text-[var(--text-muted)] uppercase tracking-[0.8px] mb-3.5">
-            Net Worth
-          </div>
-          <div className="text-[28px] font-mono font-medium tracking-tight leading-none text-[var(--accent)]">
-            {balanceData ? formatCurrency(balanceData.netWorth) : '—'}
-          </div>
-          <div className="mt-2 mb-4">
-            {balanceData && data && (
-              <ChangeIndicator
-                current={data.netCashflow.savings}
-                previous={data.netCashflow.prevSavings}
-              />
-            )}
-          </div>
+      <MetricStrip>
+        <MetricCell
+          change={
+            <div className="mb-4">
+              {balanceData && data && (
+                <ChangeIndicator
+                  format={formatPercent}
+                  neutralBelow={1}
+                  value={calcChange(data.netCashflow.savings, data.netCashflow.prevSavings)}
+                />
+              )}
+            </div>
+          }
+          label="Net Worth"
+          value={balanceData ? formatCurrency(balanceData.netWorth) : '—'}
+          valueClassName="text-[var(--accent)]"
+        >
           <div className="flex justify-center mt-3.5">
             <Sparkline color="var(--accent)" data={incomeSparkline} />
           </div>
-        </div>
+        </MetricCell>
 
-        {/* Income */}
-        <div className="bg-[var(--bg-card)] px-7 pt-6 pb-5 transition-colors hover:bg-[var(--bg-elevated)]">
-          <div className="text-[11px] font-medium text-[var(--text-muted)] uppercase tracking-[0.8px] mb-3.5">
-            Income
-          </div>
-          <div className="text-[28px] font-mono font-medium tracking-tight leading-none text-[var(--text-primary)]">
-            {data ? formatCurrency(data.netCashflow.income) : '—'}
-          </div>
-          <div className="mt-2">
-            {data && (
+        <MetricCell
+          change={
+            data && (
               <ChangeIndicator
-                current={data.netCashflow.income}
-                previous={data.netCashflow.prevIncome}
+                format={formatPercent}
+                neutralBelow={1}
+                value={calcChange(data.netCashflow.income, data.netCashflow.prevIncome)}
               />
-            )}
-          </div>
+            )
+          }
+          label="Income"
+          value={data ? formatCurrency(data.netCashflow.income) : '—'}
+        >
           <div className="flex justify-center mt-3.5">
             <Sparkline color="var(--text-muted)" data={incomeSparkline} />
           </div>
-        </div>
+        </MetricCell>
 
-        {/* Expenses */}
-        <div className="bg-[var(--bg-card)] px-7 pt-6 pb-5 transition-colors hover:bg-[var(--bg-elevated)]">
-          <div className="text-[11px] font-medium text-[var(--text-muted)] uppercase tracking-[0.8px] mb-3.5">
-            Expenses
-          </div>
-          <div className="text-[28px] font-mono font-medium tracking-tight leading-none text-[var(--text-primary)]">
-            {data ? formatCurrency(data.netCashflow.spending) : '—'}
-          </div>
-          <div className="mt-2">
-            {data && (
+        <MetricCell
+          change={
+            data && (
               <ChangeIndicator
                 inverted
-                current={data.netCashflow.spending}
-                previous={data.netCashflow.prevSpending}
+                format={formatPercent}
+                neutralBelow={1}
+                value={calcChange(data.netCashflow.spending, data.netCashflow.prevSpending)}
               />
-            )}
-          </div>
+            )
+          }
+          label="Expenses"
+          value={data ? formatCurrency(data.netCashflow.spending) : '—'}
+        >
           <div className="flex justify-center mt-3.5">
             <Sparkline color="var(--text-muted)" data={spendingSparkline} />
           </div>
-        </div>
+        </MetricCell>
 
-        {/* Savings Rate */}
-        <div className="bg-[var(--bg-card)] px-7 pt-6 pb-5 transition-colors hover:bg-[var(--bg-elevated)]">
-          <div className="text-[11px] font-medium text-[var(--text-muted)] uppercase tracking-[0.8px] mb-3.5">
-            Savings Rate
-          </div>
-          <div className="text-[28px] font-mono font-medium tracking-tight leading-none text-[var(--text-primary)]">
-            {data ? `${(data.savingsRate.rate * 100).toFixed(1)}%` : '—'}
-          </div>
-          <div className="mt-2">
-            {data && (
-              <span
-                className={`text-xs font-medium font-mono ${data.savingsRate.delta >= 0 ? 'text-[var(--green)]' : 'text-[var(--red)]'}`}
-              >
-                {data.savingsRate.delta >= 0 ? '↑' : '↓'}{' '}
-                {Math.abs(data.savingsRate.delta * 100).toFixed(1)}pp
-              </span>
-            )}
-          </div>
+        <MetricCell
+          change={
+            data && (
+              <ChangeIndicator
+                format={(v) => (v * 100).toFixed(1)}
+                suffix="pp"
+                value={data.savingsRate.delta}
+              />
+            )
+          }
+          label="Savings Rate"
+          value={data ? `${(data.savingsRate.rate * 100).toFixed(1)}%` : '—'}
+        >
           <div className="flex justify-center mt-3.5">
             <Sparkline color="var(--text-muted)" data={savingsRateSparkline} />
           </div>
-        </div>
-      </div>
+        </MetricCell>
+      </MetricStrip>
 
       {/* Two-column content area */}
       <div className="grid grid-cols-1 lg:grid-cols-[1.6fr_1fr] gap-6">

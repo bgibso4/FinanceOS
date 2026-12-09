@@ -336,60 +336,6 @@ describe('reports API integration', () => {
     });
   });
 
-  describe('GET /api/reports/trailing-12-months', () => {
-    it('returns 12 months of data', async () => {
-      // Create transactions for multiple months
-      const now = new Date();
-      const transactions = [];
-
-      for (let i = 0; i < 12; i++) {
-        const monthDate = new Date(now.getFullYear(), now.getMonth() - i, 15);
-        transactions.push(
-          createTransactionData(testAccountId, {
-            date: monthDate,
-            amount: 5000,
-            merchant: 'EMPLOYER',
-            categoryId: incomeCategoryId,
-          }),
-          createTransactionData(testAccountId, {
-            date: monthDate,
-            amount: -(200 + i * 10),
-            merchant: 'STORE',
-            categoryId: groceryCategoryId,
-          })
-        );
-      }
-
-      await prisma.transaction.createMany({ data: transactions });
-
-      // Verify we have data for each month
-      const allTransactions = await prisma.transaction.findMany();
-      expect(allTransactions.length).toBe(24); // 2 per month * 12 months
-    });
-
-    it('falls back to snapshot data when no transactions exist', async () => {
-      // Create only snapshot data (simulating backfilled history)
-      await prisma.monthlySnapshot.create({
-        data: {
-          month: '2023-01',
-          incomeTotal: 5000,
-          spendingTotal: 2000,
-          savingsTotal: 3000,
-          savingsRatePct: 60,
-          categoryTotals: '{}',
-          merchantTotals: '{}',
-        },
-      });
-
-      const snapshot = await prisma.monthlySnapshot.findFirst({
-        where: { month: '2023-01' },
-      });
-
-      expect(snapshot).toBeDefined();
-      expect(Number(snapshot!.incomeTotal)).toBe(5000);
-    });
-  });
-
   describe('monthlySnapshot function', () => {
     it('calculates correct totals from transactions', async () => {
       const testMonth = '2024-01';

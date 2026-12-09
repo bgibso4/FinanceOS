@@ -4,12 +4,11 @@ import { setupTestDb, teardownTestDb, resetTestDb } from '../../helpers/db';
 import { fixedClock } from '@/lib/clock';
 import { PriceIndexStore } from '@/lib/price-index/store';
 import { PriceIndexHistory } from '@/lib/price-index/history';
-import { addMonths } from '@/lib/price-index/months';
+import { addMonths, type MonthKey } from '@/lib/months';
 import {
   PriceIndexSourceError,
   type IndexObservation,
   type IndexRegion,
-  type MonthKey,
   type PriceIndexSource,
 } from '@/lib/price-index/types';
 

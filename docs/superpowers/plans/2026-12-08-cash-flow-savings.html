@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cash Flow, around savings · plan</title>
+<meta name="claude:search" content="Implementation plan for a savings-focused Cash Flow report in a personal finance app: ten test-first tasks covering savings maths, a target setting, a monthly data route, a shared metric strip, chart geometry and chart, table, and the page itself.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f2f2f7; --surface: #ffffff; --fill: #e9e9ee; --ink: #1c1c1e; --ink-2: #6e6e73; --ink-3: #8a8a8e; --line: #d8d8dc;
+  --tint: #1c1c1e; --on-tint: #ffffff; --soon: #ad500e; --done: #2f7d4f; --info: #3f6fa3; --warn: #a3392f;
+  --serif: "Source Serif 4", "New York", ui-serif, Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #000000; --surface: #1c1c1e; --fill: #2c2c2e; --ink: #f2f2f7; --ink-2: #98989f; --ink-3: #8e8e93;
+    --line: #38383a; --tint: #f2f2f7; --on-tint: #000000; --soon: #f2a65a; --done: #6cc28e; --info: #6f9bd0; --warn: #e58a7f;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #000000; --surface: #1c1c1e; --fill: #2c2c2e; --ink: #f2f2f7; --ink-2: #98989f; --ink-3: #8e8e93;
+  --line: #38383a; --tint: #f2f2f7; --on-tint: #000000; --soon: #f2a65a; --done: #6cc28e; --info: #6f9bd0; --warn: #e58a7f;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; border-radius: 4px; }
+code { font-family: var(--mono); font-size: 0.86em; background: var(--fill); padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere; }
+strong { font-weight: 600; }
+h1, h2, h3 { text-wrap: balance; }
+.layout { display: grid; grid-template-columns: 252px minmax(0, 1fr); gap: 40px; max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+.side { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; padding: 32px 0; display: flex; flex-direction: column; gap: 20px; }
+.brand { font: 700 15px/1.2 var(--serif); }
+.brand span { display: block; font: 400 13px/1.4 var(--sans); color: var(--ink-2); margin-top: 2px; }
+.overall { background: var(--surface); border-radius: var(--r); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.overall b { font: 700 17px/1.2 var(--serif); color: var(--ink); }
+.toc { display: flex; flex-direction: column; gap: 1px; }
+.toc-label { font-size: 12px; font-weight: 600; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; margin: 6px 0 6px 10px; }
+.toc a { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 9px; text-decoration: none; font-size: 14px; line-height: 1.3; color: var(--ink-2); }
+.toc a:hover { background: var(--surface); color: var(--ink); }
+.toc a.active { background: var(--surface); color: var(--ink); font-weight: 600; }
+.toc-n { width: 20px; text-align: right; color: var(--ink-3); font-size: 13px; flex: none; font-variant-numeric: tabular-nums; }
+.theme { align-self: flex-start; background: none; border: 0; color: var(--ink-3); font: 13px var(--sans); cursor: pointer; padding: 4px 10px; }
+.theme:hover { color: var(--ink); }
+main { padding: 48px 0 120px; display: flex; flex-direction: column; gap: 48px; min-width: 0; }
+.eyebrow { font-size: 13px; color: var(--ink-2); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.eyebrow .pill { background: var(--surface); border-radius: 99px; padding: 3px 10px; font-weight: 600; color: var(--ink); }
+h1 { font: 700 44px/1.08 var(--serif); letter-spacing: -0.6px; margin: 12px 0 14px; }
+.goal { font-size: 19px; line-height: 1.5; max-width: 66ch; margin: 0; }
+.meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-top: 24px; }
+.meta div { background: var(--surface); border-radius: var(--r); padding: 14px 16px; font-size: 14px; line-height: 1.5; }
+.meta b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin-bottom: 4px; }
+.stats { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 20px; font-size: 14px; color: var(--ink-2); }
+.stats b { font: 700 20px var(--serif); color: var(--ink); margin-right: 4px; font-variant-numeric: tabular-nums; }
+section > h2 { font: 700 26px/1.2 var(--serif); margin: 0 0 6px; letter-spacing: -0.2px; }
+section > h3.sub { font: 700 19px/1.3 var(--serif); margin: 22px 0 8px; }
+.lede { color: var(--ink-2); margin: 0 0 16px; max-width: 66ch; }
+.decisions { background: var(--surface); border-radius: var(--r); padding: 6px 0; border-left: 4px solid var(--soon); }
+.decisions.agreed { border-left-color: var(--done); }
+.decisions ul { list-style: none; margin: 0; padding: 0; }
+.decision { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; padding: 12px 18px; }
+.decision + .decision { border-top: 1px solid var(--line); }
+.dec-name { font-weight: 600; }
+.dec-id { font: 700 13px var(--serif); color: var(--ink-3); margin-right: 6px; }
+.dec-text { color: var(--ink-2); font-size: 15px; max-width: 70ch; }
+.dec-text strong { color: var(--ink); }
+.trefs { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; flex: none; max-width: 180px; }
+.tref { flex: none; font-size: 13px; font-weight: 600; text-decoration: none; background: var(--fill); padding: 2px 9px; border-radius: 99px; white-space: nowrap; }
+.tref:hover { background: var(--tint); color: var(--on-tint); }
+.card { background: var(--surface); border-radius: var(--r); padding: 6px 20px; }
+.card ul, .card ol { margin: 0; padding: 0; list-style: none; }
+.card > ul > li, .card > ol > li { padding: 11px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.card > ul > li:first-child, .card > ol > li:first-child { border-top: 0; }
+.card li ul { list-style: disc; padding-left: 20px; margin: 6px 0 0; }
+.card li ul li { padding: 2px 0; border: 0; color: var(--ink-2); }
+.card li ul li strong { color: var(--ink); }
+.numbered { counter-reset: f; }
+.numbered > li { counter-increment: f; display: grid; grid-template-columns: 28px 1fr; gap: 6px; }
+.numbered > li::before { content: counter(f); font: 700 17px/1.4 var(--serif); color: var(--soon); }
+table.md { border-collapse: collapse; width: 100%; font-size: 14px; background: var(--surface); border-radius: var(--r); overflow: hidden; }
+table.md th, table.md td { text-align: left; vertical-align: top; padding: 10px 14px; border-top: 1px solid var(--line); }
+table.md th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); border-top: 0; }
+table.md td:first-child { font-weight: 600; white-space: nowrap; }
+.chip { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; vertical-align: 1px; white-space: nowrap; }
+.chip.mine { color: var(--soon); background: color-mix(in srgb, var(--soon) 13%, transparent); }
+.chip.agreed { color: var(--done); background: color-mix(in srgb, var(--done) 13%, transparent); }
+.chip.route { color: var(--info); background: color-mix(in srgb, var(--info) 13%, transparent); font-family: var(--mono); font-weight: 500; }
+.callout { background: var(--surface); border-radius: var(--r); padding: 14px 18px; border-left: 4px solid var(--warn); font-size: 15px; margin-top: 12px; }
+.callout b:first-child { display: block; margin-bottom: 4px; }
+.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.col { background: var(--surface); border-radius: var(--r); padding: 14px 16px; font-size: 14px; }
+.col h3 { font: 600 12px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin: 0 0 8px; }
+.col ul { margin: 0; padding-left: 16px; } .col li { margin: 5px 0; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; gap: 0; padding: 0 16px; }
+  .side { position: static; height: auto; padding: 24px 0 0; }
+  .toc { display: none; }
+  h1 { font-size: 34px; }
+  .cols { grid-template-columns: 1fr; }
+  .decision { flex-direction: column; gap: 8px; }
+  .trefs { justify-content: flex-start; max-width: none; }
+}
+pre { font-family: var(--mono); font-size: 13px; line-height: 1.5; background: var(--fill); border-radius: 10px; padding: 12px 14px; overflow-x: auto; margin: 8px 0; }
+.task { background: var(--surface); border-radius: var(--r); padding: 18px 22px; }
+.task + .task { margin-top: 14px; }
+.task h3 { font: 700 19px/1.3 var(--serif); margin: 0 0 10px; }
+.task .files, .task .ifaces { font-size: 14px; color: var(--ink-2); margin: 0 0 10px; }
+.task .files code, .task .ifaces code { font-size: 12.5px; }
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+.steps > li { counter-increment: s; display: grid; grid-template-columns: 26px 1fr; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.steps > li::before { content: "☐"; color: var(--ink-3); }
+.steps > li:first-child { border-top: 0; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="side" aria-label="Sections">
+    <div class="brand">FinanceOS<span>Plan · Cash Flow, around savings</span></div>
+    <div class="overall"><span>Status</span><b>Waiting on your review</b><span>10 tasks · branch feat/cash-flow-savings</span></div>
+    <nav class="toc" aria-label="Sections">
+      <div class="toc-label">Overview</div>
+      <a href="#header"><span class="toc-n"></span><span>Goal &amp; architecture</span></a>
+      <a href="#constraints"><span class="toc-n"></span><span>Global constraints</span></a>
+      <a href="#focus"><span class="toc-n"></span><span>Review focus</span></a>
+      <a href="#files"><span class="toc-n"></span><span>File map</span></a>
+      <div class="toc-label">Tasks</div>
+      <a href="#t1"><span class="toc-n">1</span><span>Savings maths</span></a>
+      <a href="#t2"><span class="toc-n">2</span><span>Target setting</span></a>
+      <a href="#t3"><span class="toc-n">3</span><span>Cash-flow data route</span></a>
+      <a href="#t4"><span class="toc-n">4</span><span>Stepper ‹ bound</span></a>
+      <a href="#t5"><span class="toc-n">5</span><span>Shared metric strip</span></a>
+      <a href="#t6"><span class="toc-n">6</span><span>Chart geometry</span></a>
+      <a href="#t7"><span class="toc-n">7</span><span>Chart</span></a>
+      <a href="#t8"><span class="toc-n">8</span><span>Table and Analytics link</span></a>
+      <a href="#t9"><span class="toc-n">9</span><span>The Cash Flow tab</span></a>
+      <a href="#t10"><span class="toc-n">10</span><span>Full check and browser</span></a>
+    </nav>
+    <button class="theme" type="button" id="theme">◐ Light / dark</button>
+  </aside>
+  <main>
+    <header id="header">
+      <div class="eyebrow"><span class="pill">Plan</span><span>Written 2026-12-08</span><span>·</span><span>implements the Cash Flow, around savings design</span></div>
+      <h1>Cash Flow, around savings: implementation plan</h1>
+      <p class="goal"><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task by task. Load the <code>principal-engineer</code> skill before writing code. Read the spec too: its M/A decisions are requirements.</p>
+      <div class="meta">
+        <div><b>Goal</b>Replace Reports → Cash Flow with a year view that measures your savings rate against a target and against the same months last year, year to date and month by month, with a quiet rolling 12-month trend.</div>
+        <div><b>Architecture</b>One route loads a year's months (plus the year before and the 11 months that feed the rolling line) in a single query. Pure functions in <code>src/lib/cash-flow.ts</code> do every rate, total and window. The tab is four small components: the shared metric strip, a hand-drawn SVG chart over a pure geometry module, a table, and the tab that fetches and wires them.</div>
+        <div><b>Stack · Spec</b>Next.js App Router, React 19, Tailwind, Prisma/SQLite, Zod, Vitest + Testing Library. Spec: <code>docs/superpowers/specs/2026-12-08-cash-flow-savings-design.html</code>. Mock: <code>~/Documents/FinanceOS-design-archive/design-mocks/cash-flow-savings.html</code>, top section "A + C".</div>
+      </div>
+    </header>
+
+    <section id="constraints">
+      <h2>Global constraints</h2>
+      <div class="card"><ul>
+        <li>Schema changes: <code>npx prisma db push</code> then <code>npx prisma generate</code>. Never <code>migrate dev</code> (P3006).</li>
+        <li>Cash Flow counts outside-budget rows (spec A2). Every month must satisfy <em>spending − spendingOutside = the Dashboard's spending for that month</em>.</li>
+        <li>"Today" is the browser's local date (<code>localDay()</code> from <code>src/lib/dates.ts</code>). The server never decides the in-progress month (spec M2).</li>
+        <li>A month has data when it has counted transactions, or a snapshot with non-zero income or spending. 0/0 snapshots are no data (spec M11).</li>
+        <li>Rate is <code>null</code> (shown "—") when income ≤ 0 (spec M3). YTD and rolling rates are ratios of sums, never averages of monthly rates.</li>
+        <li>Chart: no new library and no Recharts. Hand-drawn SVG at real pixel width, using only the app's CSS variables (<code>--green</code>, <code>--red</code>, <code>--text-*</code>, <code>--accent</code>, <code>--border*</code>, <code>--bg-*</code>).</li>
+        <li>Headline numbers are neutral ink. Colour is only in the ↑/↓ change line (spec A10). Table amounts are green in / red out, as everywhere else.</li>
+        <li>Copy, exactly: labels <code>Savings rate · YTD</code> (past year: <code>Savings rate · Full year</code>), <code>Saved · YTD</code> (<code>Saved · Full year</code>), <code>Savings rate · {year−1}</code>, <code>Rolling 12 months</code>. Pill <code>Target savings rate</code>, or <code>Set a target</code> when empty. Switch <code>Last year: paired bar</code> / <code>Last year: dot</code>. Table sub-rows <code>↳ Outside budget</code>; muted rows <code>{year−1} rate</code> and <code>Rolling 12 mo</code>; in-progress column note <code>in progress</code>.</li>
+        <li>Don't run <code>npm run build</code> while the production server is running. For the browser, start <code>next dev</code> on a free port.</li>
+      </ul></div>
+    </section>
+
+    <section id="focus">
+      <h2>Review focus</h2>
+      <div class="card"><ol class="numbered">
+        <li><strong>A refund-heavy month</strong> where credits beat purchases: spending is negative and the rate goes above 100%. The axis grows to fit, and nothing renders NaN (Task 1 <code>negativeSpendingRateAbove100</code>, Task 6 <code>scaleGrowsAboveDefaultTop</code>).</li>
+        <li><strong>Income ≤ 0</strong> (a paycheck reversed): no bar, and "—" in the crosshair card and the table, while its dollars still count in YTD (Task 1 <code>nonPositiveIncomeHasNoRate</code>, Task 7 <code>noIncomeMonthHasNoBar</code>).</li>
+        <li><strong>A bad <code>?year=</code></strong> (junk, before the first year, in the future). The route returns 400 for junk. The tab clamps a number to [first year, this year] (Task 3 <code>rejectsBadYear</code>, Task 9 <code>urlYearIsClamped</code>).</li>
+        <li><strong>Target at the edges</strong>: 0, 100, and clearing the input saves <code>null</code>; 101 and −1 are refused (Task 2 <code>rejectsTargetOutOfRange</code>, Task 9 <code>clearingTargetSavesNull</code>).</li>
+        <li><strong>A rolling window with a gap</strong>: one month with no data inside the 12 means no rolling value. The line breaks there instead of bridging across (Task 1 <code>rollingNeedsAllTwelve</code>, Task 6 <code>linePathBreaksAtNull</code>).</li>
+      </ol></div>
+    </section>
+
+    <section id="files">
+      <h2>File map</h2>
+      <table class="md">
+        <tr><th>File</th><th>Change</th></tr>
+        <tr><td><code>src/lib/cash-flow.ts</code></td><td>New. Types and pure maths (Task 1)</td></tr>
+        <tr><td><code>prisma/schema.prisma</code>, <code>src/app/api/settings/route.ts</code>, <code>src/lib/cloud-sync/types.ts</code>, <code>sync.ts</code></td><td><code>savingsTargetPct</code> (Task 2)</td></tr>
+        <tr><td><code>src/lib/analytics.ts</code></td><td><code>isOutsideBudget</code> in the row select; new exported <code>monthlyCashFlow</code> (Task 3)</td></tr>
+        <tr><td><code>src/app/api/reports/cash-flow/route.ts</code></td><td>New GET (Task 3). <code>trailing-12-months/route.ts</code> deleted (Task 9)</td></tr>
+        <tr><td><code>src/components/ui/period-stepper.tsx</code></td><td><code>prevDisabled</code> (Task 4)</td></tr>
+        <tr><td><code>src/components/ui/metric-strip.tsx</code>, <code>src/app/page.tsx</code></td><td>New shared strip; Dashboard uses it (Task 5)</td></tr>
+        <tr><td><code>src/components/reports/cash-flow-geometry.ts</code>, <code>cash-flow-chart.tsx</code></td><td>New (Tasks 6, 7)</td></tr>
+        <tr><td><code>src/components/reports/cash-flow-table.tsx</code>, <code>src/lib/analytics-query.ts</code></td><td>New table; <code>monthAnalyticsHref</code> (Task 8)</td></tr>
+        <tr><td><code>src/components/reports/cash-flow-tab.tsx</code>, <code>target-pill.tsx</code>, <code>src/app/(routes)/reports/page.tsx</code></td><td>New tab; page swaps the old Cash Flow block for it (Task 9)</td></tr>
+      </table>
+    </section>
+
+    <section>
+      <h2>Tasks</h2>
+
+      <div class="task" id="t1">
+        <h3>Task 1 · Savings maths</h3>
+        <p class="files"><b>Files:</b> create <code>src/lib/cash-flow.ts</code>, <code>tests/unit/lib/cash-flow.test.ts</code>.</p>
+        <div class="ifaces"><b>Produces</b> (used by Tasks 3, 6–9):
+<pre>export type MonthSource = 'transactions' | 'backfill' | 'none';
+export type CashFlowMonth = {
+  month: string;            // 'YYYY-MM'
+  income: number; incomeOutside: number;     // base currency; outside = part from outside-budget rows
+  spending: number; spendingOutside: number;
+  source: MonthSource;
+};
+export type CashFlowResponse = { year: number; minYear: number | null; targetPct: number | null; months: CashFlowMonth[] };
+export type Totals = { income: number; spending: number; saved: number; rate: number | null };
+
+export function savingsRate(income: number, spending: number): number | null;  // null when income ≤ 0
+export function finishedMonths(year: number, today: string): number;           // 0–12; today 'YYYY-MM-DD'
+export function inProgressMonth(year: number, today: string): string | null;    // 'YYYY-MM' if year is today's year
+export function yearTotals(months: CashFlowMonth[], year: number, count: number): Totals; // Jan…month `count` of year
+export function rolling12(months: CashFlowMonth[], month: string): number | null;
+export function monthsOfYear(months: CashFlowMonth[], year: number): (CashFlowMonth | undefined)[]; // 12 slots</pre></div>
+        <ol class="steps">
+          <li><div>Write tests with a small <code>m(month, income, spending, source='transactions')</code> builder:
+            <ul>
+              <li><code>rateIsSavedOverIncome</code>: <code>savingsRate(8510, 12869)</code> ≈ −0.5122 (toBeCloseTo, 4).</li>
+              <li><code>nonPositiveIncomeHasNoRate</code>: <code>savingsRate(0, 100)</code> and <code>savingsRate(-50, 10)</code> are <code>null</code>.</li>
+              <li><code>negativeSpendingRateAbove100</code>: <code>savingsRate(1000, -200)</code> = 1.2.</li>
+              <li><code>finishedMonthsCountsOnlyEnded</code>: (2026,'2026-12-08')→11; (2025,'2026-12-08')→12; (2027,'2026-12-08')→0; (2026,'2026-01-31')→0.</li>
+              <li><code>inProgressOnlyThisYear</code>: (2026,'2026-12-08')→'2026-12'; (2025,'2026-12-08')→null.</li>
+              <li><code>ytdIsRatioOfSums</code>: Jan (1000 in, 500 out) + Feb (3000 in, 3000 out), count 2 → <code>{ income: 4000, spending: 3500, saved: 500, rate: 0.125 }</code> (not the 25% average).</li>
+              <li><code>ytdStopsAtCount</code>: a March month is ignored when count is 2.</li>
+              <li><code>rollingNeedsAllTwelve</code>: 12 months Dec 2025–Nov 2026 each 1000 in / 900 out → 0.1 for '2026-11'; with Jun 2026 set to <code>source: 'none'</code> → null; '2026-10' with only 11 months before it present → null.</li>
+              <li><code>monthsOfYearSlots</code>: returns 12 entries with <code>undefined</code> where the month is missing.</li>
+            </ul></div></li>
+          <li><div>Run <code>npx vitest run tests/unit/lib/cash-flow.test.ts</code>. Expected: FAIL (module not found).</div></li>
+          <li><div>Implement the module. It imports nothing from Prisma or React. <code>source: 'none'</code> months count as zero in <code>yearTotals</code>.</div></li>
+          <li><div>Run the same command. Expected: PASS.</div></li>
+          <li><div>Commit: <code>feat(cash-flow): savings maths</code>.</div></li>
+        </ol>
+      </div>
+
+      <div class="task" id="t2">
+        <h3>Task 2 · Target setting</h3>
+        <p class="files"><b>Files:</b> modify <code>prisma/schema.prisma</code> (<code>UserSettings</code>), <code>src/app/api/settings/route.ts</code>, <code>src/lib/cloud-sync/types.ts</code> (<code>UserSettingsExportSchema</code>), <code>src/lib/cloud-sync/sync.ts</code> (export ~311, import ~934). Extend <code>tests/integration/api/settings.route.test.ts</code> and <code>tests/integration/api/cloud-sync.test.ts</code>.</p>
+        <p class="ifaces"><b>Produces:</b> <code>UserSettings.savingsTargetPct Float?</code> (whole percent, 0–100). <code>PATCH /api/settings</code> accepts <code>{ savingsTargetPct: number | null }</code>. <code>GET</code> returns it.</p>
+        <ol class="steps">
+          <li><div>Tests:
+            <ul>
+              <li><code>savesTargetAndClears</code>: PATCH 30 → settings.savingsTargetPct 30. PATCH <code>null</code> → null. <code>baseCurrency</code> untouched.</li>
+              <li><code>rejectsTargetOutOfRange</code>: 101 and −1 → 400. 0 and 100 → 200.</li>
+              <li><code>roundTripsSavingsTarget</code> (cloud sync): export and import keep 30. A payload without the field imports as <code>null</code>.</li>
+            </ul></div></li>
+          <li><div>Run <code>npx vitest run tests/integration/api/settings.route.test.ts tests/integration/api/cloud-sync.test.ts</code>. Expected: the new tests FAIL.</div></li>
+          <li><div>Add the field. Run <code>npx prisma db push &amp;&amp; npx prisma generate</code>. Zod in the route: <code>savingsTargetPct: z.number().min(0).max(100).nullable().optional()</code>. Sync schema: <code>z.number().nullable().optional()</code>. Export it; import with <code>?? null</code>.</div></li>
+          <li><div>Run the same command. Expected: PASS.</div></li>
+          <li><div>Commit: <code>feat(settings): savings target</code>.</div></li>
+        </ol>
+      </div>
+
+      <div class="task" id="t3">
+        <h3>Task 3 · Cash-flow data route</h3>
+        <p class="files"><b>Files:</b> modify <code>src/lib/analytics.ts</code>; create <code>src/app/api/reports/cash-flow/route.ts</code>, <code>tests/integration/api/cash-flow.test.ts</code>. Mock Prisma as <code>outside-budget-totals.test.ts</code> does.</p>
+        <div class="ifaces"><b>Consumes:</b> <code>CashFlowMonth</code>, <code>CashFlowResponse</code> (Task 1); <code>savingsTargetPct</code> (Task 2). <b>Produces:</b>
+<pre>// analytics.ts
+export type MonthCashFlow = { month: string; income: number; incomeOutside: number;
+  spending: number; spendingOutside: number; txCount: number };
+export async function monthlyCashFlow(prisma: PrismaClient, start: Date, end: Date): Promise&lt;MonthCashFlow[]&gt;;
+// GET /api/reports/cash-flow?year=YYYY → CashFlowResponse</pre></div>
+        <ol class="steps">
+          <li><div>Tests (Oct 2026: groceries −100, outside-budget −1440, salary +5000):
+            <ul>
+              <li><code>outsideSplitOut</code>: the Oct month has <code>spending 1540</code>, <code>spendingOutside 1440</code>, <code>income 5000</code>, <code>source 'transactions'</code>.</li>
+              <li><code>reconcilesWithDashboard</code>: for Sep, Oct and Nov 2026, <code>spending − spendingOutside</code> equals <code>dashboardAnalytics(...).netCashflow.spending</code> for that month with default filters. Include a linked return and a non-cash-flow account in the fixture.</li>
+              <li><code>coversRollingWindow</code>: <code>?year=2026</code> → months run '2024-02' … '2026-12' (35 entries), in order, with <code>source 'none'</code> where empty.</li>
+              <li><code>backfillOnlyWhenNoTransactions</code>: a snapshot for Oct (which has transactions) is ignored. A snapshot for Mar 2025 (no transactions, 7295 / 6880) → <code>source 'backfill'</code>, outside fields 0.</li>
+              <li><code>zeroSnapshotIsNone</code>: a 0/0 snapshot → <code>source 'none'</code>.</li>
+              <li><code>minYearFromEarliestData</code>: earliest of first counted transaction and first non-zero snapshot → 2025. Empty database → <code>null</code>.</li>
+              <li><code>returnsTarget</code>: settings 30 → <code>targetPct 30</code>.</li>
+              <li><code>rejectsBadYear</code>: <code>?year=abc</code> and <code>?year=1800</code> → 400.</li>
+              <li>Move <code>cashFlowIncludesIt</code> in <code>outside-budget-totals.test.ts</code> to call this route and assert the Oct month's spending is 1540.</li>
+            </ul></div></li>
+          <li><div>Run <code>npx vitest run tests/integration/api/cash-flow.test.ts tests/integration/api/outside-budget-totals.test.ts</code>. Expected: FAIL.</div></li>
+          <li><div><code>monthlyCashFlow</code>: add <code>isOutsideBudget: true</code> to <code>loadPeriodTransactions</code>' select. Call it once with <code>{ includeOutsideBudget: true }</code> and the window's day strings. Bucket by <code>dayOf(tx.date).slice(0,7)</code> with <code>spendOf</code>/<code>toBase</code>, exactly like the <code>monthBuckets</code> loop (~427). Put the bucketing in a private <code>bucketByMonth(transactions, returnAmounts, settings)</code> and have <code>dashboardAnalytics</code>' loop call it too, so the rule lives in one place.</div></li>
+          <li><div>Route: Zod <code>year: z.coerce.number().int().min(2000).max(2100)</code>, defaulting to the year of <code>localDay()</code>. The window starts on the 1st of Feb of <code>year−2</code> and ends on 31 Dec of <code>year</code>, using <code>utcMonthRange</code>. Load snapshots for the window in one query. <code>minYear</code> uses two cheap queries: the first counted transaction on a cash-flow account, and the first snapshot with non-zero totals.</div></li>
+          <li><div>Run the same command. Expected: PASS.</div></li>
+          <li><div>Commit: <code>feat(cash-flow): one-query monthly data route</code>.</div></li>
+        </ol>
+      </div>
+
+      <div class="task" id="t4">
+        <h3>Task 4 · Stepper ‹ bound</h3>
+        <p class="files"><b>Files:</b> <code>src/components/ui/period-stepper.tsx</code>, <code>tests/unit/components/ui/period-stepper.test.tsx</code>.</p>
+        <p class="ifaces"><b>Produces:</b> <code>PeriodStepper</code> prop <code>prevDisabled?: boolean</code> (default <code>false</code>).</p>
+        <ol class="steps">
+          <li><div>Test <code>prevDisabledBlocksClick</code>, mirroring <code>nextDisabledBlocksClick</code>.</div></li>
+          <li><div>Run <code>npx vitest run tests/unit/components/ui/period-stepper.test.tsx</code>. Expected: FAIL.</div></li>
+          <li><div>Add the prop and pass it to the ‹ button's <code>disabled</code>.</div></li>
+          <li><div>Run the same command. Expected: PASS (all existing tests too).</div></li>
+          <li><div>Commit: <code>feat(ui): period stepper can bound the start</code>.</div></li>
+        </ol>
+      </div>
+
+      <div class="task" id="t5">
+        <h3>Task 5 · Shared metric strip</h3>
+        <p class="files"><b>Files:</b> create <code>src/components/ui/metric-strip.tsx</code>, <code>tests/unit/components/ui/metric-strip.test.tsx</code>; modify <code>src/app/page.tsx</code> (remove its inline <code>ChangeIndicator</code>, use the strip).</p>
+        <div class="ifaces"><b>Produces:</b>
+<pre>export function MetricStrip({ children }: { children: ReactNode }): JSX.Element;  // joined grid, gap-px on var(--border), 1/2/4 columns as today
+export function MetricCell(props: { label: string; value: ReactNode; valueClassName?: string;
+  change?: ReactNode; footnote?: ReactNode; children?: ReactNode }): JSX.Element;
+export function ChangeIndicator(props: { value: number; format: (abs: number) =&gt; string;
+  suffix?: string; inverted?: boolean; neutralBelow?: number }): JSX.Element;</pre>
+        <code>ChangeIndicator</code> renders "No change" (muted) when <code>|value| &lt; neutralBelow</code>. Otherwise it renders <code>↑</code>/<code>↓</code>, a space, then <code>format(|value|)</code> and <code>suffix</code>, in green when good (<code>value &gt; 0</code>, flipped by <code>inverted</code>) and red otherwise. The classes are the Dashboard's current ones, moved verbatim.</div>
+        <ol class="steps">
+          <li><div>Tests: <code>upIsGreen</code>, <code>invertedDownIsGreen</code>, <code>belowNeutralSaysNoChange</code>, <code>formatsAbsoluteWithSuffix</code> (value −41.8, format <code>v =&gt; `${v.toFixed(1)} pts`</code>, suffix " below target" → text "↓ 41.8 pts below target"), <code>cellRendersLabelValueFootnoteAndChildren</code>.</div></li>
+          <li><div>Run <code>npx vitest run tests/unit/components/ui/metric-strip.test.tsx</code>. Expected: FAIL.</div></li>
+          <li><div>Implement it. Then rewrite the Dashboard's four cells with it:
+            <ul>
+              <li>Net Worth gets <code>valueClassName="text-[var(--accent)]"</code>.</li>
+              <li>The percent cells use <code>format={v =&gt; `${v.toFixed(1)}%`}</code> with <code>neutralBelow={1}</code>.</li>
+              <li>Savings Rate uses <code>format={v =&gt; `${(v*100).toFixed(1)}`}</code>, <code>suffix="pp"</code>, <code>neutralBelow={0}</code>.</li>
+              <li>Sparklines go in as children.</li>
+            </ul></div></li>
+          <li><div>Run the same command plus <code>npm run typecheck</code>. Expected: PASS. Screenshot the Dashboard before and after on the dev server (Task 10's server can start early). They must match.</div></li>
+          <li><div>Commit: <code>refactor(ui): share the dashboard metric strip</code>.</div></li>
+        </ol>
+      </div>
+
+      <div class="task" id="t6">
+        <h3>Task 6 · Chart geometry</h3>
+        <p class="files"><b>Files:</b> create <code>src/components/reports/cash-flow-geometry.ts</code>, <code>tests/unit/components/reports/cash-flow-geometry.test.ts</code>.</p>
+        <div class="ifaces"><b>Produces:</b>
+<pre>export type Frame = { width: number; height: number; left: number; right: number; top: number; bottom: number };
+export const FLOOR = -1;          // −100%
+export const DEFAULT_TOP = 0.8;   // +80%
+export type Scale = { lo: number; hi: number; y: (rate: number) =&gt; number };  // y clamps to [lo, hi]
+export function rateScale(rates: (number | null)[], f: Frame): Scale;          // hi = max(DEFAULT_TOP, max rate)
+export function columnCenter(i: number, f: Frame): number;
+export function columnAt(x: number, f: Frame): number | null;                  // 0–11, null outside the plot
+export type Slot = 'single' | 'thisYear' | 'lastYear';
+export function barRect(rate: number, i: number, slot: Slot, f: Frame, s: Scale): { x: number; y: number; width: number; height: number };
+export function linePath(rates: (number | null)[], f: Frame, s: Scale): string; // new 'M' after each null
+export function tipLeft(center: number, tipWidth: number, f: Frame, gap?: number): number; // right of center, flips left at the edge</pre>
+        Sizes from the mock: paired bars each <code>min(0.3·column, 26)</code> wide, 3px apart around the centre. A single bar is <code>min(0.5·column, 40)</code>. Minimum bar height 1.5.</div>
+        <ol class="steps">
+          <li><div>Tests:
+            <ul>
+              <li><code>clampsBelowFloor</code>: y(−1.5) === y(−1).</li>
+              <li><code>scaleGrowsAboveDefaultTop</code>: rates [0.2, 1.2] → hi 1.2.</li>
+              <li><code>columnAtEdges</code>: the left plot edge → 0; just inside the right edge → 11; left of the plot → null.</li>
+              <li><code>pairedBarsSitEitherSide</code>: the thisYear x is after the centre, and the lastYear x + width is before it.</li>
+              <li><code>negativeBarHangsFromZero</code>: rate −0.5 → y === y(0).</li>
+              <li><code>linePathBreaksAtNull</code>: [0.1, null, 0.2, 0.3] → two "M" commands.</li>
+              <li><code>tipFlipsAtRightEdge</code>.</li>
+            </ul></div></li>
+          <li><div>Run <code>npx vitest run tests/unit/components/reports/cash-flow-geometry.test.ts</code>. Expected: FAIL.</div></li>
+          <li><div>Implement it. Pure functions, no DOM.</div></li>
+          <li><div>Run the same command. Expected: PASS.</div></li>
+          <li><div>Commit: <code>feat(cash-flow): chart geometry</code>.</div></li>
+        </ol>
+      </div>
+
+      <div class="task" id="t7">
+        <h3>Task 7 · Chart</h3>
+        <p class="files"><b>Files:</b> create <code>src/components/reports/cash-flow-chart.tsx</code>, <code>tests/unit/components/reports/cash-flow-chart.test.tsx</code>.</p>
+        <div class="ifaces"><b>Consumes:</b> Tasks 1 and 6. <b>Produces:</b>
+<pre>export function CashFlowChart(props: { year: number; months: CashFlowMonth[]; inProgress: string | null;
+  targetPct: number | null; onMonthClick: (month: string) =&gt; void }): JSX.Element;</pre></div>
+        <ol class="steps">
+          <li><div>Tests (jsdom has no layout, so the component falls back to a 1000px width when <code>clientWidth</code> is 0):
+            <ul>
+              <li><code>markSwitchRemembered</code>: click "Last year: dot", remount, and dot is still on. The key is <code>localStorage['financeos-cash-flow-last-year-mark']</code> = <code>'dot'</code>.</li>
+              <li><code>hidesLastYearWhenNone</code>: with no 2024 months, the legend has no "2024".</li>
+              <li><code>noTargetNoLine</code>: <code>targetPct null</code> → no "target" text.</li>
+              <li><code>crosshairShowsMonthCard</code>: mouseMove over the Jun column → the card shows "Jun 2026", this year's rate, the {year−1} rate, rolling, and saved.</li>
+              <li><code>noIncomeMonthHasNoBar</code>: a month with income 0 has no rect, and the card reads "—".</li>
+              <li><code>clickOpensOnlyTransactionMonths</code>: clicking a <code>'transactions'</code> column calls <code>onMonthClick('2026-06')</code>. A <code>'backfill'</code> column doesn't.</li>
+            </ul></div></li>
+          <li><div>Run <code>npx vitest run tests/unit/components/reports/cash-flow-chart.test.tsx</code>. Expected: FAIL.</div></li>
+          <li><div>Build it to the spec §4 and the mock:
+            <ul>
+              <li>Height 250, frame margins 44/10/14/26.</li>
+              <li>Redraw on resize with a <code>ResizeObserver</code>.</li>
+              <li>The in-progress bar at opacity 0.35.</li>
+              <li>The rolling line 1.5px <code>--text-secondary</code>, no dots, drawn after the bars.</li>
+              <li>The target dashed <code>--accent</code> line labelled "{n}% target" at the left.</li>
+              <li>The crosshair column at <code>--text-primary</code> 3.5% opacity, the line at 50%.</li>
+              <li>A bar below −100% printed with its value under the floor.</li>
+              <li>Under 600px wide, one-letter months.</li>
+              <li>Touch (<code>pointerType === 'touch'</code>): the first tap shows the crosshair, a second tap on the same column opens. Fade 120ms, none under reduced motion.</li>
+            </ul></div></li>
+          <li><div>Run the same command. Expected: PASS.</div></li>
+          <li><div>Commit: <code>feat(cash-flow): savings-rate chart</code>.</div></li>
+        </ol>
+      </div>
+
+      <div class="task" id="t8">
+        <h3>Task 8 · Table and Analytics link</h3>
+        <p class="files"><b>Files:</b> modify <code>src/lib/analytics-query.ts</code>, <code>tests/unit/lib/analytics-query.test.ts</code>; create <code>src/components/reports/cash-flow-table.tsx</code>, <code>tests/unit/components/reports/cash-flow-table.test.tsx</code>.</p>
+        <div class="ifaces"><b>Produces:</b>
+<pre>export function monthAnalyticsHref(month: string, today: string): string;   // via toSearchParams, outside: true, vs default
+export function CashFlowTable(props: { year: number; months: CashFlowMonth[]; inProgress: string | null;
+  finished: number; hrefFor: (month: string) =&gt; string }): JSX.Element;</pre></div>
+        <ol class="steps">
+          <li><div>Tests:
+            <ul>
+              <li><code>monthHrefCarriesOutside</code>: ('2026-06','2026-12-08') → <code>/analytics?at=2026-06&amp;outside=1</code>. ('2026-12','2026-12-08') → <code>/analytics?outside=1</code>.</li>
+              <li><code>outsideRowsOnlyWhenAny</code>: no income-outside row in a year without outside income; a spending-outside row when Jun has 2830.</li>
+              <li><code>backfillShowsDash</code>: a backfill month's outside cell is "—". A transactions month with none shows "·".</li>
+              <li><code>inProgressShadedAndOutOfYtd</code>: the Dec header reads "in progress", and the YTD column equals <code>yearTotals(…, finished)</code>.</li>
+              <li><code>headerLinksOnlyForTransactionMonths</code>.</li>
+              <li><code>amountsGreenInRedOut</code>.</li>
+            </ul></div></li>
+          <li><div>Run <code>npx vitest run tests/unit/lib/analytics-query.test.ts tests/unit/components/reports/cash-flow-table.test.tsx</code>. Expected: FAIL.</div></li>
+          <li><div>Implement it. Rows and order per spec §5. Keep the current table's sticky first column and <code>overflow-x-auto</code>.</div></li>
+          <li><div>Run the same command. Expected: PASS.</div></li>
+          <li><div>Commit: <code>feat(cash-flow): month-by-month table</code>.</div></li>
+        </ol>
+      </div>
+
+      <div class="task" id="t9">
+        <h3>Task 9 · The Cash Flow tab</h3>
+        <p class="files"><b>Files:</b> create <code>src/components/reports/cash-flow-tab.tsx</code>, <code>src/components/reports/target-pill.tsx</code>, <code>tests/unit/components/reports/cash-flow-tab.test.tsx</code>; modify <code>src/app/(routes)/reports/page.tsx</code>; delete <code>src/app/api/reports/trailing-12-months/</code>.</p>
+        <div class="ifaces"><b>Consumes:</b> everything above. <b>Produces:</b>
+<pre>export function CashFlowTab(props: { onBackfill: () =&gt; void; reloadKey: number }): JSX.Element;
+export function TargetPill(props: { value: number | null; onSave: (pct: number | null) =&gt; Promise&lt;void&gt; }): JSX.Element;</pre>
+        The page keeps the Backfill modal. It opens it through <code>onBackfill</code> and bumps <code>reloadKey</code> after saving.</div>
+        <ol class="steps">
+          <li><div>Tests (fetch mocked, <code>vi.setSystemTime(2026-12-08)</code>):
+            <ul>
+              <li><code>stepperBounds</code>: minYear 2025 → ‹ is disabled on 2025, › is disabled on 2026.</li>
+              <li><code>urlYearIsClamped</code>: <code>?year=2031</code> shows 2026, and <code>?year=1999</code> shows the first year.</li>
+              <li><code>stripCopyAndValues</code>: the four labels from Global constraints; "↓ 41.8 pts below target" for a −11.8% YTD against 30.</li>
+              <li><code>noTargetShowsSetATarget</code>: no track and no target change lines.</li>
+              <li><code>clearingTargetSavesNull</code>: PATCH <code>/api/settings</code> with <code>{ savingsTargetPct: null }</code>. Entering 25 sends 25. Escape sends nothing.</li>
+              <li><code>firstYearNoComparison</code>: the third cell shows "—" and "No 2024 data".</li>
+              <li><code>januaryShowsYearStartsAfterJanuary</code> (system time 2026-01-10).</li>
+              <li><code>pastYearSaysFullYear</code>.</li>
+              <li><code>emptyStatePointsToBackfill</code>: minYear null → one card, and its button calls <code>onBackfill</code>.</li>
+            </ul></div></li>
+          <li><div>Run <code>npx vitest run tests/unit/components/reports/cash-flow-tab.test.tsx</code>. Expected: FAIL.</div></li>
+          <li><div>Build the tab to spec §3 and §6:
+            <ul>
+              <li>The year comes from the <code>year</code> search param (<code>router.replace</code> on step).</li>
+              <li><code>today = localDay()</code>.</li>
+              <li><code>YearList</code> lists years newest first.</li>
+              <li>Loading keeps the strip and chart heights with muted placeholders.</li>
+              <li>The pill turns into an <code>Input</code>: Enter or blur saves, Escape cancels.</li>
+            </ul>
+            Swap the page's old Cash Flow block and its trailing-12 state and effects for <code>&lt;CashFlowTab/&gt;</code>, and delete the old route.</div></li>
+          <li><div>Run the same command, then <code>npx vitest run tests/integration/api/outside-budget-totals.test.ts</code>. Expected: PASS. <code>grep -r trailing-12-months src tests</code> finds nothing.</div></li>
+          <li><div>Commit: <code>feat(cash-flow): savings-first Cash Flow tab</code>.</div></li>
+        </ol>
+      </div>
+
+      <div class="task" id="t10">
+        <h3>Task 10 · Full check and browser</h3>
+        <ol class="steps">
+          <li><div><code>npm run check</code> and <code>npm test</code>. Expected: no errors; every suite passes.</div></li>
+          <li><div>Start <code>npx next dev -p &lt;free port&gt;</code>. On Reports → Cash Flow, compare with the approved mock. Check 2025 and 2026; set, change and clear the target; the paired bar/dot switch; the crosshair; clicking Jun opens Analytics with outside budget on, where spending reads $12,121; both themes; a 390px-wide window.</div></li>
+          <li><div>Confirm Nov 2026: Spending $12,869, ↳ Outside budget $2,880, and the Dashboard's November spending is $9,989.</div></li>
+          <li><div>Stop the dev server. After merge, remind Ben to rebuild and restart the production server.</div></li>
+        </ol>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+(function () {
+  var btn = document.getElementById('theme');
+  btn.addEventListener('click', function () {
+    var r = document.documentElement;
+    var dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    r.dataset.theme = dark ? 'light' : 'dark';
+  });
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+  var map = {};
+  links.forEach(function (a) { map[a.getAttribute('href').slice(1)] = a; });
+  if (!('IntersectionObserver' in window)) return;
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (a) { a.classList.remove('active'); });
+        var a = map[e.target.id]; if (a) a.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-20% 0px -70% 0px' });
+  document.querySelectorAll('main section[id]').forEach(function (s) { io.observe(s); });
+})();
+</script>
+</body>
+</html>

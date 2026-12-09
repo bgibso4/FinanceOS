@@ -2,17 +2,20 @@
 
 import React, { useState, type ReactNode } from 'react';
 import { ds } from '@/lib/design-system';
+import { monthKey } from '@/lib/months';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-export const monthValue = (year: number, monthIndex: number) =>
-  `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
+/** A step button at its bound: dimmed, with no hover. */
+const STEP_DISABLED =
+  'disabled:opacity-[0.35] disabled:cursor-default disabled:hover:bg-transparent';
 
 type PeriodStepperProps = {
   label: string;
   onPrev: () => void;
   onNext: () => void;
   nextDisabled: boolean;
+  prevDisabled?: boolean;
   /** When given, clicking the label calls this instead of opening the popover. */
   onLabelClick?: () => void;
   /** Content shown under the label; call `close` to dismiss it. */
@@ -24,6 +27,7 @@ export function PeriodStepper({
   onPrev,
   onNext,
   nextDisabled,
+  prevDisabled = false,
   onLabelClick,
   popover,
 }: PeriodStepperProps) {
@@ -33,7 +37,8 @@ export function PeriodStepper({
     <div className="relative flex items-center gap-1">
       <button
         aria-label="Previous period"
-        className={`p-2 rounded-lg transition-colors ${ds.interactive.default}`}
+        className={`p-2 rounded-lg transition-colors ${ds.interactive.default} ${STEP_DISABLED}`}
+        disabled={prevDisabled}
         onClick={onPrev}
       >
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -58,7 +63,7 @@ export function PeriodStepper({
 
       <button
         aria-label="Next period"
-        className={`p-2 rounded-lg transition-colors ${ds.interactive.default}`}
+        className={`p-2 rounded-lg transition-colors ${ds.interactive.default} ${STEP_DISABLED}`}
         disabled={nextDisabled}
         onClick={onNext}
       >
@@ -109,7 +114,7 @@ export function MonthGrid({
       </div>
       <div className="grid grid-cols-4 gap-2">
         {MONTHS.map((name, idx) => {
-          const monthStr = monthValue(pickerYear, idx);
+          const monthStr = monthKey(pickerYear, idx);
           return (
             <PeriodCell
               key={name}

@@ -35,6 +35,14 @@ describe('PeriodStepper', () => {
     expect(onNext).not.toHaveBeenCalled();
   });
 
+  it('prevDisabledBlocksClick', async () => {
+    const { onPrev } = setup({ prevDisabled: true });
+    const prev = screen.getByRole('button', { name: 'Previous period' });
+    expect(prev).toBeDisabled();
+    await userEvent.click(prev);
+    expect(onPrev).not.toHaveBeenCalled();
+  });
+
   it('labelOpensPopoverAndPickCloses', async () => {
     setup({
       popover: (close) => <button onClick={close}>Pick</button>,
