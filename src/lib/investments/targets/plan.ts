@@ -228,7 +228,8 @@ export function planFrom(
     countedTotal,
     accountsCounted: inputs.accounts.filter((a) => a.inTargets && !balanceOnly.has(a.id)).length,
     rows: planRows,
-    leftOut,
+    // Nothing worth $0 is worth listing.
+    leftOut: leftOut.filter((l) => l.value !== 0),
     rates: [
       ...new Set([
         ...holdings.map((h) => h.currency),

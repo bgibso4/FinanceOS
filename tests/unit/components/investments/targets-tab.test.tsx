@@ -578,6 +578,26 @@ describe('Your targets vs. now', () => {
     expect(vsNow().getByText('Buys $1,599 · Sells $1,599 · New money $0')).toBeTruthy();
   });
 
+  it('names the columns once each', async () => {
+    render(<TargetsTab />);
+    await ready();
+    expect(
+      within(vsNow().getByRole('table'))
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent)
+    ).toEqual(['Name', 'Target', 'Now', 'Off by', 'pts', 'Trade', 'After']);
+  });
+
+  it('a sell from one fund with no price yet still names the fund', async () => {
+    securityItems = securityItems.map((s) => (s.id === 'sec-bbb' ? { ...s, latest: null } : s));
+    render(<TargetsTab />);
+    await ready();
+    const user = userEvent.setup();
+    await user.click(vsNow().getByRole('button', { name: 'Rebalance fully' }));
+    expect(row('Fixed income').getByText('Sell $400')).toBeTruthy();
+    expect(row('Fixed income').getByText('BBB')).toBeTruthy();
+  });
+
   it('a sell spread over several funds names them', async () => {
     view = driftView({
       holdings: [

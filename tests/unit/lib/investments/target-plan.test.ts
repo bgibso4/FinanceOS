@@ -308,6 +308,38 @@ describe('planFrom', () => {
     expect(rowOf(p, 'US')).toMatchObject({ trade: -250, shares: 12.5, sellAcross: ['Fund u1'] });
   });
 
+  it('sell from one fund with no price names it without shares', () => {
+    const p = ready(
+      inputs({
+        holdings: [holding('a', 'u1', 700), holding('a', 'd1', 200)],
+        assignments: { u1: US, d1: DEV },
+      }),
+      setupOf(),
+      0,
+      true
+    );
+    expect(rowOf(p, 'US')).toMatchObject({ trade: -250, shares: null, sellAcross: ['Fund u1'] });
+  });
+
+  it('leaves out nothing worth $0', () => {
+    const p = ready(
+      inputs({
+        accounts: [
+          { id: 'a', name: 'A', inTargets: true },
+          { id: 'typed', name: 'Typed', inTargets: true },
+        ],
+        holdings: [
+          holding('a', 'u1', 100),
+          holding('a', 'cash', 0.004, { kind: 'cash', label: 'Cash' }),
+          holding('a', 'cad', 7, { kind: 'cash', label: 'Cash', currency: 'CAD' }),
+          holding('typed', 'mirror', 0, { kind: 'account', label: 'Typed' }),
+        ],
+        assignments: { u1: US },
+      })
+    );
+    expect(p.leftOut.map((l) => l.label)).toEqual(['Cash (CAD) · A']);
+  });
+
   it('sell across several funds names them, largest first', () => {
     const p = ready(
       inputs({

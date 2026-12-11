@@ -8,6 +8,7 @@ import { fmtDay } from '@/components/investments/format';
 import { localDay } from '@/lib/dates';
 import { HoldingsEditorModal } from '@/components/investments/holdings-editor-modal';
 import { RecordBalanceModal } from '@/components/investments/record-balance-modal';
+import { buttonClasses } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { triggerSync } from '@/lib/cloud-sync';
 import type { AccountSummary, InvestmentOverview } from '@/lib/investments/overview';
@@ -113,7 +114,8 @@ export default function InvestmentsPage() {
             ))}
           </div>
           <Link
-            className="inline-flex items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-3 py-1 text-[12px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)]"
+            // `!`: cn only joins classes, so plain overrides lose to the base size in the CSS order.
+            className={buttonClasses('outline', '!px-3 !py-1 !text-[12px]')}
             href="/settings?tab=targets"
           >
             Rebalance

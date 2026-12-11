@@ -9,6 +9,7 @@ vi.mock('@/components/plaid/PlaidReconnectButton', () => ({
 }));
 
 import InvestmentsPage from '@/app/(routes)/investments/page';
+import { buttonClasses } from '@/components/ui/button';
 import { makeAccount, makeOverview } from '../../../helpers/investment-overview';
 import type { InvestmentOverview } from '@/lib/investments/overview';
 
@@ -193,5 +194,12 @@ describe('InvestmentsPage', () => {
       '/settings?tab=targets'
     );
     expect(screen.queryByRole('button', { name: 'Invest' })).toBeNull();
+  });
+
+  it('Rebalance looks and focuses like an outline button', async () => {
+    render(<InvestmentsPage />);
+    await screen.findByRole('heading', { name: 'All accounts' });
+    const link = screen.getByRole('link', { name: 'Rebalance' });
+    for (const c of buttonClasses('outline').split(' ')) expect(link).toHaveClass(c);
   });
 });

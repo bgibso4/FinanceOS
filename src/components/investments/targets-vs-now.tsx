@@ -125,7 +125,7 @@ function ReadyBody({
           <thead>
             <tr>
               <th className={`${TH} px-2 text-left`}>
-                <span className="sr-only">Target</span>
+                <span className="sr-only">Name</span>
               </th>
               <th className={`${TH} px-2 text-right`}>Target</th>
               <th className={`${TH} px-2 text-right`}>Now</th>
@@ -316,8 +316,13 @@ function Trade({ money, row }: { money: Money; row: PlanRow }) {
     }
   } else if (row.sellAcross.length > 1) {
     note = `across ${row.sellAcross.join(', ')}`;
-  } else if (row.shares != null) {
-    note = <span className="font-mono">{`${shares(row.shares)} ${row.sellAcross[0]}`}</span>;
+  } else if (row.sellAcross.length === 1) {
+    const fund = row.sellAcross[0];
+    note = (
+      <span className="font-mono">
+        {row.shares != null ? `${shares(row.shares)} ${fund}` : fund}
+      </span>
+    );
   }
   return (
     <>
