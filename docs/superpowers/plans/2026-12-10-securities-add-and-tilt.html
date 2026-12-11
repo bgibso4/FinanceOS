@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan · Add securities, tilt in points, targets vs now</title>
+<meta name="claude:search" content="Implementation plan for three changes to a personal finance app's investment targets: adding securities you do not own, tilting regions in percentage points, and a targets-versus-current card with rebalance trades that replaces an invest drawer. Nine test-first tasks with files, interfaces, tests and commands.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f2f2f7; --surface: #ffffff; --fill: #e9e9ee; --ink: #1c1c1e; --ink-2: #6e6e73; --ink-3: #8a8a8e; --line: #d8d8dc;
+  --tint: #1c1c1e; --on-tint: #ffffff; --soon: #ad500e; --done: #2f7d4f; --info: #3f6fa3; --warn: #a3392f;
+  --serif: "Source Serif 4", "New York", ui-serif, Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #000000; --surface: #1c1c1e; --fill: #2c2c2e; --ink: #f2f2f7; --ink-2: #98989f; --ink-3: #8e8e93;
+    --line: #38383a; --tint: #f2f2f7; --on-tint: #000000; --soon: #f2a65a; --done: #6cc28e; --info: #6f9bd0; --warn: #e58a7f;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #000000; --surface: #1c1c1e; --fill: #2c2c2e; --ink: #f2f2f7; --ink-2: #98989f; --ink-3: #8e8e93;
+  --line: #38383a; --tint: #f2f2f7; --on-tint: #000000; --soon: #f2a65a; --done: #6cc28e; --info: #6f9bd0; --warn: #e58a7f;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; border-radius: 4px; }
+code { font-family: var(--mono); font-size: 0.86em; background: var(--fill); padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere; }
+strong { font-weight: 600; }
+h1, h2, h3 { text-wrap: balance; }
+.layout { display: grid; grid-template-columns: 252px minmax(0, 1fr); gap: 40px; max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+.side { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; padding: 32px 0; display: flex; flex-direction: column; gap: 20px; }
+.brand { font: 700 15px/1.2 var(--serif); }
+.brand span { display: block; font: 400 13px/1.4 var(--sans); color: var(--ink-2); margin-top: 2px; }
+.overall { background: var(--surface); border-radius: var(--r); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.overall b { font: 700 17px/1.2 var(--serif); color: var(--ink); }
+.toc { display: flex; flex-direction: column; gap: 1px; }
+.toc-label { font-size: 12px; font-weight: 600; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; margin: 6px 0 6px 10px; }
+.toc a { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 9px; text-decoration: none; font-size: 14px; line-height: 1.3; color: var(--ink-2); }
+.toc a:hover { background: var(--surface); color: var(--ink); }
+.toc a.active { background: var(--surface); color: var(--ink); font-weight: 600; }
+.toc-n { width: 20px; text-align: right; color: var(--ink-3); font-size: 13px; flex: none; font-variant-numeric: tabular-nums; }
+.theme { align-self: flex-start; background: none; border: 0; color: var(--ink-3); font: 13px var(--sans); cursor: pointer; padding: 4px 10px; }
+.theme:hover { color: var(--ink); }
+main { padding: 48px 0 120px; display: flex; flex-direction: column; gap: 48px; min-width: 0; }
+.eyebrow { font-size: 13px; color: var(--ink-2); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.eyebrow .pill { background: var(--surface); border-radius: 99px; padding: 3px 10px; font-weight: 600; color: var(--ink); }
+h1 { font: 700 44px/1.08 var(--serif); letter-spacing: -0.6px; margin: 12px 0 14px; }
+.goal { font-size: 19px; line-height: 1.5; max-width: 66ch; margin: 0; }
+.meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-top: 24px; }
+.meta div { background: var(--surface); border-radius: var(--r); padding: 14px 16px; font-size: 14px; line-height: 1.5; }
+.meta b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin-bottom: 4px; }
+.stats { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 20px; font-size: 14px; color: var(--ink-2); }
+.stats b { font: 700 20px var(--serif); color: var(--ink); margin-right: 4px; font-variant-numeric: tabular-nums; }
+section > h2 { font: 700 26px/1.2 var(--serif); margin: 0 0 6px; letter-spacing: -0.2px; }
+section > h3.sub { font: 700 19px/1.3 var(--serif); margin: 22px 0 8px; }
+.lede { color: var(--ink-2); margin: 0 0 16px; max-width: 66ch; }
+.decisions { background: var(--surface); border-radius: var(--r); padding: 6px 0; border-left: 4px solid var(--soon); }
+.decisions.agreed { border-left-color: var(--done); }
+.decisions ul { list-style: none; margin: 0; padding: 0; }
+.decision { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; padding: 12px 18px; }
+.decision + .decision { border-top: 1px solid var(--line); }
+.dec-name { font-weight: 600; }
+.dec-id { font: 700 13px var(--serif); color: var(--ink-3); margin-right: 6px; }
+.dec-text { color: var(--ink-2); font-size: 15px; max-width: 70ch; }
+.dec-text strong { color: var(--ink); }
+.trefs { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; flex: none; max-width: 180px; }
+.tref { flex: none; font-size: 13px; font-weight: 600; text-decoration: none; background: var(--fill); padding: 2px 9px; border-radius: 99px; white-space: nowrap; }
+.tref:hover { background: var(--tint); color: var(--on-tint); }
+.card { background: var(--surface); border-radius: var(--r); padding: 6px 20px; }
+.card ul, .card ol { margin: 0; padding: 0; list-style: none; }
+.card > ul > li, .card > ol > li { padding: 11px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.card > ul > li:first-child, .card > ol > li:first-child { border-top: 0; }
+.card li ul { list-style: disc; padding-left: 20px; margin: 6px 0 0; }
+.card li ul li { padding: 2px 0; border: 0; color: var(--ink-2); }
+.card li ul li strong { color: var(--ink); }
+.numbered { counter-reset: f; }
+.numbered > li { counter-increment: f; display: grid; grid-template-columns: 28px 1fr; gap: 6px; }
+.numbered > li::before { content: counter(f); font: 700 17px/1.4 var(--serif); color: var(--soon); }
+table.md { border-collapse: collapse; width: 100%; font-size: 14px; background: var(--surface); border-radius: var(--r); overflow: hidden; }
+table.md th, table.md td { text-align: left; vertical-align: top; padding: 10px 14px; border-top: 1px solid var(--line); }
+table.md th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); border-top: 0; }
+table.md td:first-child { font-weight: 600; white-space: nowrap; }
+.chip { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; vertical-align: 1px; white-space: nowrap; }
+.chip.mine { color: var(--soon); background: color-mix(in srgb, var(--soon) 13%, transparent); }
+.chip.agreed { color: var(--done); background: color-mix(in srgb, var(--done) 13%, transparent); }
+.chip.route { color: var(--info); background: color-mix(in srgb, var(--info) 13%, transparent); font-family: var(--mono); font-weight: 500; }
+.callout { background: var(--surface); border-radius: var(--r); padding: 14px 18px; border-left: 4px solid var(--warn); font-size: 15px; margin-top: 12px; }
+.callout b:first-child { display: block; margin-bottom: 4px; }
+.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.col { background: var(--surface); border-radius: var(--r); padding: 14px 16px; font-size: 14px; }
+.col h3 { font: 600 12px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin: 0 0 8px; }
+.col ul { margin: 0; padding-left: 16px; } .col li { margin: 5px 0; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; gap: 0; padding: 0 16px; }
+  .side { position: static; height: auto; padding: 24px 0 0; }
+  .toc { display: none; }
+  h1 { font-size: 34px; }
+  .cols { grid-template-columns: 1fr; }
+  .decision { flex-direction: column; gap: 8px; }
+  .trefs { justify-content: flex-start; max-width: none; }
+}
+pre { background: var(--surface); border-radius: 10px; padding: 12px 14px; overflow-x: auto; font: 13px/1.5 var(--mono); margin: 8px 0; }
+.task { background: var(--surface); border-radius: var(--r); padding: 18px 22px; }
+.task h3 { font: 700 19px/1.3 var(--serif); margin: 0 0 10px; }
+.task h4 { font: 600 12px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin: 16px 0 6px; }
+.task ul { margin: 0; padding-left: 20px; } .task li { margin: 4px 0; font-size: 15px; }
+.steps { list-style: none; padding-left: 0 !important; }
+.steps li::before { content: "☐ "; color: var(--ink-3); }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="side" aria-label="Sections">
+    <div class="brand">FinanceOS<span>Plan · Securities, tilt, targets vs now</span></div>
+    <div class="overall"><span>Status</span><b>Plan written</b><span>Next: your review, then build</span></div>
+    <nav class="toc" aria-label="Sections">
+      <div class="toc-label">Overview</div>
+      <a href="#constraints"><span class="toc-n"></span><span>Global constraints</span></a>
+      <a href="#focus"><span class="toc-n"></span><span>Review focus</span></a>
+      <a href="#files"><span class="toc-n"></span><span>File map</span></a>
+      <div class="toc-label">Tasks</div>
+      <a href="#t1"><span class="toc-n">1</span><span>Tilt in points</span></a>
+      <a href="#t2"><span class="toc-n">2</span><span>Region card</span></a>
+      <a href="#t3"><span class="toc-n">3</span><span>Added flag, list, API</span></a>
+      <a href="#t4"><span class="toc-n">4</span><span>Securities tab UI</span></a>
+      <a href="#t5"><span class="toc-n">5</span><span>Pure planner</span></a>
+      <a href="#t6"><span class="toc-n">6</span><span>Server inputs</span></a>
+      <a href="#t7"><span class="toc-n">7</span><span>Targets vs now card</span></a>
+      <a href="#t8"><span class="toc-n">8</span><span>Retire the drawer</span></a>
+      <a href="#t9"><span class="toc-n">9</span><span>Verify</span></a>
+    </nav>
+    <button class="theme" type="button" id="theme">◐ Light / dark</button>
+  </aside>
+  <main>
+    <header>
+      <div class="eyebrow"><span class="pill">Plan</span><span>Written 2026-12-10</span><span>·</span><span>9 tasks · TDD · branch <code>feat/securities-add-and-tilt</code></span></div>
+      <h1>Add securities, tilt in points, targets vs now</h1>
+      <p class="goal">For agentic workers: use superpowers:subagent-driven-development or superpowers:executing-plans, task by task. Load the <code>principal-engineer</code> skill first. Steps are checkboxes.</p>
+      <div class="meta">
+        <div><b>Goal</b>Add not-yet-held securities from Settings → Securities, make region tilt percentage points of Stocks, and replace the Invest drawer with a drift-and-rebalance card at the top of Settings → Targets.</div>
+        <div><b>Architecture</b>A <code>userAdded</code> flag widens the securities list. Tilt maths and its validation live in <code>allocation.ts</code>. The planner becomes one pure, client-safe <code>planFrom</code>, fed by the targets view and the securities list, so the card follows unsaved drafts.</div>
+        <div><b>Spec</b><code>docs/superpowers/specs/2026-12-10-securities-add-and-tilt-design.html</code> · <a href="https://claude.ai/artifact/LnjFDxtn6hH1CiTo417Svp">artifact</a>. Mocks: <code>~/Documents/FinanceOS-design-archive/design-mocks/securities-add.html</code>, <code>allocation-drift.html</code>.</div>
+      </div>
+      <div class="stats"><span><b>9</b>tasks</span><span>Next.js 14 · React 19 · Prisma/SQLite · Vitest · Testing Library</span></div>
+    </header>
+
+    <section id="constraints">
+      <h2>Global constraints</h2>
+      <div class="card"><ul>
+        <li>Schema changes: <code>npx prisma db push</code> then <code>npx prisma generate</code>. Never <code>migrate dev</code>. Back up <code>prisma/dev.db</code> to <code>prisma/dev.db.bak-2026-12-10</code> before pushing to it.</li>
+        <li>Vendor-neutral names outside integration files ("market data provider", not Yahoo).</li>
+        <li>Money colours: buys green (<code>var(--green)</code>), sells red (<code>var(--red)</code>), as <code>signedTone</code> does.</li>
+        <li>"Today" on the client is <code>localDay()</code> from <code>src/lib/dates.ts</code>.</li>
+        <li>Mutations call <code>triggerSync()</code> afterwards. No browser dialogs (<code>confirm</code>/<code>alert</code>).</li>
+        <li>Copy, verbatim: "+ Add security" · "Ticker or fund name, e.g. VXUS" · "In your list" · "Added" · "Remove {ticker} from your securities? Nothing holds it." · "Keep" / "Remove" · "Used in Targets: remove it there first" · "Your targets vs. now" · "New money" · "Buys only" / "Rebalance fully" · "on target" · "Rebalance" (Investments page link).</li>
+        <li>On-target band ±5 points; drift bar scale ±45 points. Buys only is the default; amount starts empty (= $0).</li>
+        <li>Each task ends with <code>npm run lint:fix</code> and a commit ending <code>Co-Authored-By: Claude Opus 5.5 &lt;noreply@anthropic.com&gt;</code>.</li>
+        <li>Never run <code>npm run build</code> while the production server is up; dev server on a spare port (e.g. <code>PORT=3107 npm run dev</code>).</li>
+      </ul></div>
+    </section>
+
+    <section id="focus">
+      <h2>Review focus</h2>
+      <p class="lede">Inputs the spec implies but doesn't spell out. Each has a test in the owning task.</p>
+      <div class="card"><ol class="numbered">
+        <li><div><b>A new region with no countries and a tilt</b> → its share is exactly the tilt, the rest still add to 100%. (Task 1)</div></li>
+        <li><div><b>A buy-with fund in a currency no holding uses</b> (e.g. a CAD fund picked in a draft) → shares still convert; rates cover every security currency, not just held ones. (Task 6)</div></li>
+        <li><div><b>Junk in New money</b> ("abc", "-5", empty) → treated as $0, no crash, drift still shown. (Task 7)</div></li>
+        <li><div><b>An added security that later gets bought</b> → tag and trash disappear, the row stays. (Task 3)</div></li>
+        <li><div><b>Adding a ticker an abandoned holdings-editor search already created</b> → no new row, no quote call, it appears in the list. (Task 3)</div></li>
+      </ol></div>
+    </section>
+
+    <section id="files">
+      <h2>File map</h2>
+      <table class="md">
+        <tr><th>File</th><th>Change</th></tr>
+        <tr><td><code>src/lib/investments/targets/allocation.ts</code></td><td>Tilt in points; <code>tiltProblem</code></td></tr>
+        <tr><td><code>src/lib/investments/targets/settings.ts</code></td><td>Region save uses <code>tiltProblem</code>; view gains <code>holdings</code>, <code>rates</code></td></tr>
+        <tr><td><code>src/components/investments/targets-cards.tsx</code></td><td>Region card: Share of stocks, pts, subtitle, error</td></tr>
+        <tr><td><code>prisma/schema.prisma</code>, <code>src/lib/cloud-sync/{types,sync}.ts</code></td><td><code>Security.userAdded</code></td></tr>
+        <tr><td><code>src/lib/investments/security-list.ts</code></td><td>Lists user-added; <code>added</code>, <code>removeBlockedBy</code></td></tr>
+        <tr><td><code>src/lib/prices/securities.ts</code></td><td><code>addToList</code>, <code>removeFromList</code></td></tr>
+        <tr><td><code>src/app/api/investments/securities/route.ts</code>, <code>[id]/route.ts</code></td><td>POST <code>add</code>; DELETE</td></tr>
+        <tr><td><code>src/components/investments/use-symbol-search.ts</code> (new)</td><td>Debounced ticker search, shared</td></tr>
+        <tr><td><code>src/components/investments/add-security-panel.tsx</code> (new)</td><td>The add panel</td></tr>
+        <tr><td><code>src/components/investments/securities-tab.tsx</code>, <code>holdings-editor-modal.tsx</code></td><td>Panel, tag, trash; editor uses the shared hook</td></tr>
+        <tr><td><code>src/lib/investments/targets/plan.ts</code> (new)</td><td>Pure <code>planFrom</code>, <code>planInputs</code>, plan types</td></tr>
+        <tr><td><code>src/lib/investments/targets/planner.ts</code>, <code>src/app/api/investments/targets/plan/route.ts</code></td><td>Deleted</td></tr>
+        <tr><td><code>src/components/investments/invest-view.ts</code> → <code>plan-view.ts</code></td><td>Renamed; gains drift helpers</td></tr>
+        <tr><td><code>src/components/investments/targets-vs-now.tsx</code> (new)</td><td>The card</td></tr>
+        <tr><td><code>src/components/investments/targets-counts.tsx</code></td><td><code>SummaryCard</code> removed</td></tr>
+        <tr><td><code>src/components/investments/invest-drawer.tsx</code></td><td>Deleted</td></tr>
+        <tr><td><code>src/app/(routes)/investments/page.tsx</code></td><td>Invest button → Rebalance link</td></tr>
+      </table>
+    </section>
+
+    <section id="t1"><div class="task">
+      <h3>Task 1 · Tilt in points</h3>
+      <h4>Files</h4><ul>
+        <li>Modify: <code>src/lib/investments/targets/allocation.ts</code>, <code>src/lib/investments/targets/settings.ts</code> (regions case, ~line 245)</li>
+        <li>Test: <code>tests/unit/lib/investments/target-allocation.test.ts</code>, <code>tests/integration/api/investment-targets.test.ts</code></li>
+      </ul>
+      <h4>Interfaces</h4><ul>
+        <li>Produces: <code>finalTargets(setup)</code> (same signature, new share rule); <code>tiltProblem(setup: TargetSetup): string | null</code>.</li>
+      </ul>
+      <h4>Rule</h4>
+<pre>m_i = sum of region i's country weights;  b_i = m_i / Σm  (0 when Σm = 0)
+tilted = regions with tiltPct ≠ 0;  free = untilted regions with m_i > 0
+tilted share  = b_i + t_i/100
+free share    = b_i × (1 − Σ tilted share) / Σ_free b      (when free is non-empty)
+untilted with m_i = 0 → share 0
+no free regions → tilts must add up to 0</pre>
+      <p>Messages from <code>tiltProblem</code>, with <code>{class}</code> the split class's name (or "Stocks" if none) and <code>{sum}</code> signed to 1 decimal:</p>
+      <ul>
+        <li><code>Tilts leave {region} below 0% of {class}</code> / <code>Tilts push {region} above 100% of {class}</code> (first offending region, in order)</li>
+        <li><code>With no untilted region to make room, tilts must add up to 0 (they add up to {sum})</code></li>
+        <li>Returns <code>null</code> when Σm = 0 (nothing to tilt yet).</li>
+      </ul>
+      <ul class="steps">
+        <li><b>Write failing tests</b> in <code>target-allocation.test.ts</code>: update <code>'tilt then scale within the class'</code> → rename <code>'tilt adds points within the class'</code>: US +20 → <code>shareOfClass ≈ 0.7627</code>, dev <code>≈ 0.1531</code>, em <code>≈ 0.0842</code> (4 dp), sum of targets 1. Add: <code>'two tilts; untilted regions make room'</code> (US +10, em −5 → US ≈ 0.6627, em ≈ 0.1052, dev ≈ 0.2321); <code>'all tilted must net to zero'</code> (+5/−3/−2 → valid, each share b + t; +5/−2/−2 → <code>tiltProblem</code> is "With no untilted region to make room, tilts must add up to 0 (they add up to +1.0)"); <code>'tilt below zero is a problem'</code> (em −20 → "Tilts leave Emerging below 0% of Stocks"); <code>'above 100'</code> (US +50 → "Tilts push US above 100% of Stocks"); <code>'new region with no countries takes exactly its tilt'</code> (add region <code>new</code>, tilt +5, no countries → share 0.05, others scaled, total 1); <code>'no countries: no problem, all zero'</code>. The existing no-tilt acceptance test must still pass unchanged.</li>
+        <li><b>Run</b> <code>npx vitest run tests/unit/lib/investments/target-allocation.test.ts</code> → the new tests FAIL.</li>
+        <li><b>Implement</b> the rule above in <code>finalTargets</code> (via a private <code>regionShares(setup): Map&lt;string, number&gt;</code> used by both) and export <code>tiltProblem</code>.</li>
+        <li><b>Run</b> the same command → PASS.</li>
+        <li><b>Integration test</b> in <code>investment-targets.test.ts</code>: <code>'refuses a region save whose tilts leave a region below 0%'</code>: PATCH regions with em <code>tiltPct: -20</code> → 400, error "Tilts leave Emerging below 0% of Stocks"; and the old "above −100%" test is replaced by it.</li>
+        <li><b>Implement</b>: in <code>settings.ts</code> regions case, replace the <code>tiltPct &lt;= -100</code> check with <code>tiltProblem</code> over the saved classes and countries plus the incoming items (new items get stand-in ids <code>new-{index}</code>, no countries); throw <code>InvestmentInputError(problem)</code>.</li>
+        <li><b>Run</b> <code>npx vitest run tests/integration/api/investment-targets.test.ts</code> → PASS.</li>
+        <li><b>Commit</b> <code>feat(targets): tilt regions in percentage points</code>.</li>
+      </ul>
+    </div></section>
+
+    <section id="t2"><div class="task">
+      <h3>Task 2 · Region card: Share of stocks, pts, inline error</h3>
+      <h4>Files</h4><ul>
+        <li>Modify: <code>src/components/investments/targets-cards.tsx</code> (<code>RegionsCard</code>, <code>REGION_GRID</code>), <code>src/components/investments/targets-tab.tsx</code></li>
+        <li>Test: <code>tests/unit/components/investments/targets-tab.test.tsx</code></li>
+      </ul>
+      <h4>Interfaces</h4><ul>
+        <li>Consumes: <code>tiltProblem</code> (Task 1). <code>RegionsCard</code> gains prop <code>tiltError: string | null</code>; <code>targets-tab</code> passes <code>tiltProblem(setup)</code> from its draft setup.</li>
+      </ul>
+      <ul class="steps">
+        <li><b>Failing tests</b>: update <code>'tilt previews the targets live…'</code>: typing +20 for US shows Share of stocks <code>76.3%</code> and Overall <code>61.0%</code>. New <code>'shows each region\'s share of stocks'</code>: at no tilt, US row shows <code>56.3%</code> under a "Share of stocks" header. New <code>'shows a tilt problem under the region card'</code>: Emerging −20 → text "Tilts leave Emerging below 0% of Stocks" visible (role <code>alert</code>). New <code>'labels tilt in points'</code>: tilt input's accessible label is "Tilt for US (points)".</li>
+        <li><b>Run</b> <code>npx vitest run tests/unit/components/investments/targets-tab.test.tsx</code> → FAIL.</li>
+        <li><b>Implement</b>: grid column between Tilt and Overall showing <code>fraction(target.shareOfClass)</code> in secondary text; tilt label "Tilt for {name} (points)" with a "pts" suffix; subtitle "Splits the {name} {pct}%. A region’s market weight is the sum of its countries; tilt adds or removes percentage points, and untilted regions make room."; error line (<code>role="alert"</code>, accent text) under the grid when <code>tiltError</code>.</li>
+        <li><b>Run</b> → PASS. <b>Commit</b> <code>feat(targets): share of stocks column and tilt errors</code>.</li>
+      </ul>
+    </div></section>
+
+    <section id="t3"><div class="task">
+      <h3>Task 3 · Added flag, securities list, add/remove API</h3>
+      <h4>Files</h4><ul>
+        <li>Modify: <code>prisma/schema.prisma</code> (<code>Security</code>), <code>src/lib/cloud-sync/types.ts</code> (<code>SecurityExportSchema</code>), <code>src/lib/cloud-sync/sync.ts</code> (export and import of securities), <code>src/lib/investments/security-list.ts</code>, <code>src/lib/prices/securities.ts</code>, <code>src/app/api/investments/securities/route.ts</code>, <code>src/app/api/investments/securities/[id]/route.ts</code>, <code>tests/helpers/investment-overview.ts</code> (<code>makeSecurityItem</code> defaults)</li>
+        <li>Test: <code>tests/integration/api/investment-securities-apis.test.ts</code>, <code>tests/unit/lib/investments/security-list.test.ts</code>, <code>tests/integration/api/cloud-sync-investments.test.ts</code></li>
+      </ul>
+      <h4>Interfaces</h4><ul>
+        <li>Schema: <code>userAdded Boolean @default(false)</code> on <code>Security</code>. Sync schema: <code>userAdded: z.boolean().optional()</code>; import defaults to <code>false</code>.</li>
+        <li><code>SecurityListItem</code> gains <code>added: boolean</code> (userAdded and no investment-account holding or transaction) and <code>removeBlockedBy: string | null</code> ("Used in Targets: remove it there first" when any <code>TargetClass</code> or <code>TargetRegion</code> buys with it, else null).</li>
+        <li><code>SecurityCatalog.addToList(symbol: string): Promise&lt;{ security: Security; created: boolean }&gt;</code>: <code>findOrCreateMarket</code>, then set <code>userAdded: true</code>.</li>
+        <li><code>SecurityCatalog.removeFromList(id: string): Promise&lt;void&gt;</code>: unknown id → <code>InvestmentNotFoundError</code>-style 404 (reuse what <code>investmentErrorResponse</code> already maps); not user-added, or held/traded → <code>InvestmentInputError</code> 400 "Only securities you added and don’t hold can be removed"; buy-with in a target → 409 "Used in Targets: remove it there first" (if no 409 error class exists in <code>account-guard.ts</code>, add <code>InvestmentConflictError</code> and map it to 409 in <code>src/app/api/investments/_lib/http.ts</code>). Clears <code>userAdded</code>; deletes nothing.</li>
+        <li>Routes: POST body adds <code>{ symbol, add: true }</code> → <code>addToList</code> (201 created / 200 existing, <code>{ security }</code>). <code>DELETE /api/investments/securities/[id]</code> → <code>{ success: true }</code>.</li>
+      </ul>
+      <ul class="steps">
+        <li><b>Schema</b>: back up <code>prisma/dev.db</code>, add the column, <code>npx prisma db push</code>, <code>npx prisma generate</code>. Check: <code>sqlite3 prisma/dev.db "select count(*) from Security where userAdded=0"</code> equals the security count.</li>
+        <li><b>Failing tests</b> (integration, securities APIs): <code>'POST add lists a security nothing holds, as added'</code> (mock quote; GET shows it with <code>heldIn: 0, added: true, removeBlockedBy: null</code>); <code>'POST add on a security an abandoned search created reuses it without a quote'</code> (create via plain POST first, which stays hidden from GET; then POST add → 200, quote mock called once in total, now listed); <code>'a plain POST still does not list it'</code>; <code>'DELETE takes an added security off the list'</code> (then GET omits it; the row still exists in the DB); <code>'DELETE refuses while a region buys with it'</code> (409, message above, <code>removeBlockedBy</code> set in GET); <code>'DELETE refuses a held security and one not added'</code> (400); <code>'DELETE unknown id'</code> (404).</li>
+        <li><b>Failing tests</b> (unit, security list): <code>'an added security that is later held is not marked added'</code>.</li>
+        <li><b>Failing test</b> (cloud sync): <code>'round-trips userAdded'</code>, and the existing "exported before proxies" import still passes with no <code>userAdded</code> (defaults false).</li>
+        <li><b>Run</b> <code>npx vitest run tests/integration/api/investment-securities-apis.test.ts tests/unit/lib/investments/security-list.test.ts tests/integration/api/cloud-sync-investments.test.ts</code> → FAIL.</li>
+        <li><b>Implement</b>: list <code>where</code> gains <code>{ userAdded: true }</code> in the <code>OR</code>; include <code>_count</code> of <code>targetClassBuys</code>/<code>targetRegionBuys</code> for <code>removeBlockedBy</code>; <code>added</code> uses the same referenced check as the where clause. Catalog methods, routes, sync export/import.</li>
+        <li><b>Run</b> → PASS. <b>Commit</b> <code>feat(securities): add and remove securities you don't hold</code>.</li>
+      </ul>
+    </div></section>
+
+    <section id="t4"><div class="task">
+      <h3>Task 4 · Securities tab: add panel, Added tag, remove</h3>
+      <h4>Files</h4><ul>
+        <li>Create: <code>src/components/investments/use-symbol-search.ts</code>, <code>src/components/investments/add-security-panel.tsx</code></li>
+        <li>Modify: <code>src/components/investments/securities-tab.tsx</code>, <code>src/components/investments/holdings-editor-modal.tsx</code> (search effect at lines ~60–75 moves to the hook)</li>
+        <li>Test: <code>tests/unit/components/investments/securities-tab.test.tsx</code>; existing <code>editors.test.tsx</code> must stay green</li>
+      </ul>
+      <h4>Interfaces</h4><ul>
+        <li><code>useSymbolSearch(query: string): { results: SymbolMatch[]; error: string | null }</code>: the editor's current 300 ms debounce and fetch of <code>/api/investments/securities/search</code>, unchanged behaviour.</li>
+        <li><code>AddSecurityPanel({ listed, onAdded, onShow, onClose }: { listed: SecurityListItem[]; onAdded: (id: string) =&gt; void; onShow: (id: string) =&gt; void; onClose: () =&gt; void })</code>. A result is "In your list" when its symbol (upper-case) equals a listed item's <code>priceSymbol</code>; clicking that result calls <code>onShow(id)</code>.</li>
+        <li><code>SecuritiesTab</code>: <code>onAdded</code>/<code>onShow</code> close the panel, clear the search box, <code>await load()</code>, set <code>highlighted</code> to the id and scroll it into view; after add/remove call <code>triggerSync()</code>.</li>
+      </ul>
+      <ul class="steps">
+        <li><b>Failing tests</b>: <code>'adds a security from the panel and highlights it'</code> (click "+ Add security", type VXUS, click Add → POST body <code>{ symbol: 'VXUS', add: true }</code>, list reloads, row VXUS has <code>aria-current="true"</code> and shows "Added" and "Not held"); <code>'marks results already in your list'</code> (VEA listed → "In your list", click → panel closes, VEA highlighted, no POST); <code>'shows a failed add inline'</code> (POST 400 "Couldn’t find a price for XYZ" → text shown, panel open); <code>'removes an added security after confirming'</code> (trash → confirm text → Remove → DELETE called → list reloads; Keep cancels); <code>'disables remove while a target buys with it'</code> (button disabled, title "Used in Targets: remove it there first"); <code>'no trash on securities you did not add'</code>; <code>'shows the add button even with no securities'</code> (empty state keeps "+ Add security").</li>
+        <li><b>Run</b> <code>npx vitest run tests/unit/components/investments/securities-tab.test.tsx tests/unit/components/investments/editors.test.tsx</code> → new tests FAIL.</li>
+        <li><b>Implement</b> per the approved mock (toolbar button right-aligned; panel card above the list with input, Cancel, results grid ticker · name · exchange · Add, hint line; "Added" pill next to the ticker; trash icon button after the pencil; inline confirm row). Empty state text becomes "No securities yet. Add one, or they appear once an investment account has holdings or trades."</li>
+        <li><b>Run</b> → PASS. <b>Commit</b> <code>feat(securities): add panel and remove in Settings → Securities</code>.</li>
+      </ul>
+    </div></section>
+
+    <section id="t5"><div class="task">
+      <h3>Task 5 · One pure planner</h3>
+      <h4>Files</h4><ul>
+        <li>Create: <code>src/lib/investments/targets/plan.ts</code>; Test: <code>tests/unit/lib/investments/target-plan.test.ts</code></li>
+      </ul>
+      <h4>Interfaces</h4>
+<pre>export type PlanHolding = { accountId: string; securityId: string; kind: HoldingKind;
+  label: string; currency: string; valueBase: number };
+export type PlanQuote = { securityId: string; ticker: string; name: string; currency: string;
+  price: number | null; priceDate: string | null };
+export type PlanFund = PlanQuote &amp; { stale: boolean };          // stale: priceDate &lt; today − 3 days
+export type PlanInputs = {
+  baseCurrency: string;
+  rates: Record&lt;string, number&gt;;                 // one unit of currency, in base
+  accounts: { id: string; name: string; inTargets: boolean }[];
+  holdings: PlanHolding[];
+  assignments: Record&lt;string, string | null&gt;;     // securityId → targetKey, or not counted
+  quotes: Record&lt;string, PlanQuote&gt;;
+  today: string;                                   // YYYY-MM-DD, browser-local
+};
+export type PlanRow = { key; name; className; fund: PlanFund | null; current; currentPct;
+  targetPct; trade; afterPct; shares: number | null; sellAcross: string[] };
+export type InvestPlan = { ready: true; baseCurrency; amount; sells; countedTotal;
+  accountsCounted; rows: PlanRow[]; leftOut: LeftOutItem[]; rates: PlanRate[];
+  totals; pricesAsOf: string | null }
+  | { ready: false; reason: 'no_class_targets' | 'no_country_weights' | 'bad_tilt' };
+export function planFrom(inputs: PlanInputs, setup: TargetSetup, amount: number,
+  sells: boolean): InvestPlan;</pre>
+      <ul>
+        <li><code>LeftOutItem</code>, <code>LeftOutReason</code>, <code>PlanRate</code> move here unchanged from <code>planner.ts</code>.</li>
+        <li>The body is <code>TargetPlanner.plan()</code> after its loads (planner.ts lines ~95–230), with <code>convertAmount</code> replaced by <code>inputs.rates</code>, <code>assigned</code> by <code>inputs.assignments</code>, <code>loadFunds</code> by <code>inputs.quotes</code>. Not ready with <code>'bad_tilt'</code> when <code>tiltProblem(setup)</code>.</li>
+        <li><b>Shares (M9)</b>: buy → shares of the buy-with fund (3 dp, as today). Sell → find the distinct held securities counted toward that key in counted accounts; exactly one with a price → <code>shares</code> of it (3 dp) and <code>sellAcross: []</code>; more than one → <code>shares: null</code>, <code>sellAcross</code> = their labels by value, largest first.</li>
+        <li>Amount: negative or non-finite throws <code>RangeError</code>, as today.</li>
+      </ul>
+      <ul class="steps">
+        <li><b>Failing tests</b>: port every case of <code>tests/integration/api/investment-target-plan.test.ts</code> except the HTTP validation one, as pure inputs (builders <code>inputs(over)</code>, <code>holding(...)</code>, <code>quote(...)</code> at the top of the file). Add: <code>'a draft assignment counts a fund'</code>; <code>'an unticked account is left out'</code>; <code>'sell shares when one fund is held'</code>; <code>'sell across several funds names them, largest first'</code>; <code>'not ready on a bad tilt'</code>; <code>'stale after three days by the given today'</code>.</li>
+        <li><b>Run</b> <code>npx vitest run tests/unit/lib/investments/target-plan.test.ts</code> → FAIL.</li>
+        <li><b>Implement</b> <code>plan.ts</code>. It must import nothing from Prisma or server modules (type imports only).</li>
+        <li><b>Run</b> → PASS. <b>Commit</b> <code>feat(targets): pure planFrom</code>.</li>
+      </ul>
+    </div></section>
+
+    <section id="t6"><div class="task">
+      <h3>Task 6 · Server supplies plan inputs; planner and route go</h3>
+      <h4>Files</h4><ul>
+        <li>Modify: <code>src/lib/investments/targets/settings.ts</code> (<code>TargetSettingsView</code>, <code>read()</code>), <code>src/lib/investments/targets/plan.ts</code> (add <code>planInputs</code>), <code>src/lib/investments/services.ts</code> (drop <code>planner</code>)</li>
+        <li>Delete: <code>src/lib/investments/targets/planner.ts</code>, <code>src/app/api/investments/targets/plan/route.ts</code>, <code>tests/integration/api/investment-target-plan.test.ts</code></li>
+        <li>Create test: <code>tests/integration/api/investment-target-plan-inputs.test.ts</code></li>
+      </ul>
+      <h4>Interfaces</h4><ul>
+        <li><code>TargetSettingsView</code> gains <code>holdings: PlanHolding[]</code> (every row <code>loadCurrentHoldings</code> returns, all accounts) and <code>rates: Record&lt;string, number&gt;</code> (for every distinct currency of holdings rows, accounts and all <code>Security</code> rows, <code>rates.rate(c, base)</code>; base → 1).</li>
+        <li><code>planInputs(view: TargetSettingsView, securities: SecurityListItem[], drafts: { assignments: Record&lt;string, string | null&gt;; inTargets: Record&lt;string, boolean&gt; }, today: string): PlanInputs</code>: assignments default to each view fund's saved <code>targetKey(classId, regionId)</code> (null when no class), overridden by drafts; accounts from <code>view.accounts</code> with draft <code>inTargets</code>; quotes from the list (<code>ticker: label</code>, <code>price: latest?.price ?? null</code>, <code>priceDate: latest?.date ?? null</code>).</li>
+      </ul>
+      <ul class="steps">
+        <li><b>Failing tests</b> (new integration file, real DB, route handlers <code>GET /api/investments/targets</code> and <code>GET /api/investments/securities</code>, then <code>planFrom(planInputs(...), view, amount, sells)</code>): <code>'buys toward targets across accounts'</code>, <code>'converts a CAD holding'</code>, <code>'prices shares of a CAD buy-with fund through the CAD rate'</code>, <code>'lists what is left out'</code>, <code>'a balance with no holdings is left out'</code> (copied fixtures from the deleted file); plus <code>'rates cover a currency only a non-held security uses'</code>; <code>'the view lists holdings for left-out accounts too'</code>.</li>
+        <li><b>Run</b> <code>npx vitest run tests/integration/api/investment-target-plan-inputs.test.ts</code> → FAIL.</li>
+        <li><b>Implement</b>; delete the planner, route and old test; remove <code>planner</code> from <code>services.ts</code> and anything that imported its types (<code>invest-view.ts</code> now imports from <code>plan.ts</code>).</li>
+        <li><b>Run</b> the new file plus <code>tests/integration/api/investment-targets.test.ts tests/integration/api/investment-services-startup.test.ts</code> → PASS; <code>npm run typecheck</code> → clean except the drawer (deleted in Task 8; if it blocks, point its import at <code>plan.ts</code> for now).</li>
+        <li><b>Commit</b> <code>refactor(targets): plan inputs come with the targets view</code>.</li>
+      </ul>
+    </div></section>
+
+    <section id="t7"><div class="task">
+      <h3>Task 7 · The targets vs now card</h3>
+      <h4>Files</h4><ul>
+        <li>Rename: <code>src/components/investments/invest-view.ts</code> → <code>plan-view.ts</code> (and its test to <code>plan-view.test.ts</code>)</li>
+        <li>Create: <code>src/components/investments/targets-vs-now.tsx</code></li>
+        <li>Modify: <code>src/components/investments/targets-tab.tsx</code> (keeps the full securities list; replaces <code>SummaryCard</code>), <code>src/components/investments/targets-counts.tsx</code> (remove <code>SummaryCard</code>)</li>
+        <li>Test: <code>tests/unit/components/investments/targets-tab.test.tsx</code>, <code>tests/unit/components/investments/plan-view.test.ts</code></li>
+      </ul>
+      <h4>Interfaces</h4><ul>
+        <li><code>plan-view.ts</code> gains <code>DRIFT_BAND_PTS = 5</code>, <code>DRIFT_SCALE_PTS = 45</code>, <code>driftPts(row: PlanRow): number</code> ((currentPct − targetPct) × 100) and <code>driftText(pts: number): string</code> ("on target" within ±5, else "+42.3" / "−33.1").</li>
+        <li><code>TargetsVsNowCard({ inputs, setup, colorOf }: { inputs: PlanInputs; setup: TargetSetup; colorOf: (key: string) =&gt; string })</code>. Owns amount text and <code>sells</code> (false). Computes <code>planFrom(inputs, setup, parseAmount(text) ?? 0, sells)</code> in <code>useMemo</code>.</li>
+      </ul>
+      <h4>Layout (mock <code>allocation-drift.html</code>)</h4><ul>
+        <li>Header "Your targets vs. now", hint "{countedTotal} in {n} counted accounts · prices as of {pricesAsOf}".</li>
+        <li>Bars Target / Now / After from <code>targetPct</code>, <code>currentPct</code>, <code>afterPct</code>, coloured by <code>colorOf(row.key)</code>.</li>
+        <li>Controls: "New money" input (base-currency symbol), segmented Buys only | Rebalance fully.</li>
+        <li>Table rows: <code>targetPct &gt; 0 || current &gt; 0</code>. Columns: dot + name (class beneath) · Target · Now · drift bar · <code>driftText</code> (accent beyond band) · Trade ("Buy $x" green / "Sell $x" red, beneath: shares + ticker, or "across A, B", or "Pick a fund to buy"; stale price gets the drawer's stale mark) · After. "—" when the trade rounds to 0.</li>
+        <li>Footer: "Buys $x · Sells $y · New money $z"; <code>scaleNotes</code>; left-out list with <code>leftOutText</code> and amounts; <code>rateNote</code>s.</li>
+        <li>Not ready: "Set class targets and country weights to see how you compare." / for <code>bad_tilt</code>: "Fix the region tilts below to see how you compare."</li>
+      </ul>
+      <ul class="steps">
+        <li><b>Failing tests</b> (targets-tab, extend <code>makeView</code> with <code>holdings</code> and <code>rates</code>): <code>'shows targets vs now with drift and no trades at first'</code> (Buys only pressed, amount empty, each row "—" trade, drift text); <code>'new money suggests buys and moves the After bar'</code>; <code>'rebalance fully lists sells and buys'</code>; <code>'junk amounts count as nothing'</code> ("abc", "-5"); <code>'follows an unsaved fund assignment'</code> (assign AAA to Fixed income in Funds → its Now changes without saving); <code>'not ready without targets'</code>; <code>'left out and rates in the footer'</code>. <code>plan-view.test.ts</code>: <code>driftText</code> at 4.99, 5.01, −33.1.</li>
+        <li><b>Run</b> <code>npx vitest run tests/unit/components/investments/targets-tab.test.tsx tests/unit/components/investments/plan-view.test.ts</code> → FAIL.</li>
+        <li><b>Implement</b>: card; in <code>targets-tab</code> keep <code>securities.securities</code> in state, build <code>planInputs(view, securities, { assignments: from shownKey over view.funds, inTargets: from isTicked }, localDay())</code> in <code>useMemo</code>; render the card where <code>SummaryCard</code> was; delete <code>SummaryCard</code>.</li>
+        <li><b>Run</b> → PASS. <b>Commit</b> <code>feat(targets): targets vs now card with rebalance</code>.</li>
+      </ul>
+    </div></section>
+
+    <section id="t8"><div class="task">
+      <h3>Task 8 · Retire the Invest drawer</h3>
+      <h4>Files</h4><ul>
+        <li>Delete: <code>src/components/investments/invest-drawer.tsx</code>, <code>tests/unit/components/investments/invest-drawer.test.tsx</code></li>
+        <li>Modify: <code>src/app/(routes)/investments/page.tsx</code> (button at ~line 120, drawer at ~line 198, <code>investOpen</code> state)</li>
+        <li>Test: <code>tests/unit/components/investments/investments-page.test.tsx</code></li>
+      </ul>
+      <ul class="steps">
+        <li><b>Failing test</b>: <code>'Rebalance links to the targets card'</code>: a link named "Rebalance" with <code>href="/settings?tab=targets"</code>; no "Invest" button. Remove drawer-opening tests.</li>
+        <li><b>Run</b> <code>npx vitest run tests/unit/components/investments/investments-page.test.tsx</code> → FAIL.</li>
+        <li><b>Implement</b>: <code>&lt;Link&gt;</code> styled as the old button; remove drawer import, state and element; delete the drawer and its test. <code>grep -rn "invest-drawer\|InvestDrawer\|targets/plan" src tests</code> → nothing.</li>
+        <li><b>Run</b> → PASS. <b>Commit</b> <code>feat(investments): retire the Invest drawer for the targets card</code>.</li>
+      </ul>
+    </div></section>
+
+    <section id="t9"><div class="task">
+      <h3>Task 9 · Verify</h3>
+      <ul class="steps">
+        <li><code>npm run check</code> → typecheck, lint and format pass (warnings allowed).</li>
+        <li><code>npm test</code> → all unit and integration tests pass. Paste the summary line.</li>
+        <li>Dev server on a spare port (<code>PORT=3107 npm run dev</code>) against the real <code>dev.db</code>: add VXUS in Settings → Securities, see it highlighted with Added/Not held; pick it as buy-with for Developed ex-US; trash is disabled; set it back, remove it. In Targets: US +15 reads 71.3% share / 57.0% overall; the top card shows US 23.9% now, Amazon +42.3; Buys only $5,000 gives buys only; Rebalance fully sells about $125,283 of AMZN with ~501 shares. Investments page "Rebalance" lands on the card. Both themes; a 390px-wide window. Leave the real data as it was (remove VXUS, keep US +15).</li>
+        <li>Report, then hand to superpowers:finishing-a-development-branch. Remind Ben to rebuild the production server after merge.</li>
+      </ul>
+    </div></section>
+  </main>
+</div>
+<script>
+(function () {
+  var btn = document.getElementById('theme');
+  btn.addEventListener('click', function () {
+    var r = document.documentElement;
+    var dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    r.dataset.theme = dark ? 'light' : 'dark';
+  });
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+  var map = {};
+  links.forEach(function (a) { map[a.getAttribute('href').slice(1)] = a; });
+  if (!('IntersectionObserver' in window)) return;
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (a) { a.classList.remove('active'); });
+        var a = map[e.target.id]; if (a) a.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-20% 0px -70% 0px' });
+  document.querySelectorAll('main section[id]').forEach(function (s) { io.observe(s); });
+})();
+</script>
+</body>
+</html>
