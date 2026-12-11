@@ -32,3 +32,18 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return investmentErrorResponse(error, 'Failed to update security');
   }
 }
+
+/** Take a security you added off the list (nothing is deleted). */
+export async function DELETE(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  try {
+    const { catalog } = await getInvestmentServices();
+    await catalog.removeFromList(id);
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    return investmentErrorResponse(error, 'Failed to remove security');
+  }
+}

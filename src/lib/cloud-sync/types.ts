@@ -215,6 +215,7 @@ export const SecurityExportSchema = z.object({
   proxySecurityId: z.string().nullable().optional(),
   targetClassId: z.string().nullable().optional(),
   targetRegionId: z.string().nullable().optional(),
+  userAdded: z.boolean().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

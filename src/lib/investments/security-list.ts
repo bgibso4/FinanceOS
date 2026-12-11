@@ -5,6 +5,7 @@ import { PriceBook, institutionPricedIds } from '@/lib/prices/price-book';
 import { SecurityType, type Pricing } from './codes';
 import { latestSets } from './current-holdings';
 import { isoDay, utcDay } from './dates';
+import { USED_IN_TARGETS } from './account-guard';
 import { isManualHoldingSecurity } from './entered-balances';
 
 /** One row of Settings → Securities (spec 2026-10-14 §6). */
@@ -25,6 +26,10 @@ export type SecurityListItem = {
   hasInstitutionPrice: boolean;
   /** Active accounts whose latest snapshot holds a non-zero quantity. */
   heldIn: number;
+  /** Listed because the user added it, and nothing holds or traded it (so it can be removed). */
+  added: boolean;
+  /** Why it can't be removed from the list while it is added; null when it can. */
+  removeBlockedBy: string | null;
 };
 
 export type SecurityList = { securities: SecurityListItem[]; symbolHint: string };
@@ -55,8 +60,20 @@ export class SecurityListReader {
     const referenced = { some: { account: INVESTMENT } };
     const [found, snapshots] = await Promise.all([
       this.prisma.security.findMany({
-        where: { OR: [{ holdings: referenced }, { transactions: referenced }] },
-        include: { proxy: { select: { priceSymbol: true } } },
+        where: {
+          OR: [{ holdings: referenced }, { transactions: referenced }, { userAdded: true }],
+        },
+        include: {
+          proxy: { select: { priceSymbol: true } },
+          _count: {
+            select: {
+              holdings: { where: { account: INVESTMENT } },
+              transactions: { where: { account: INVESTMENT } },
+              targetClassBuys: true,
+              targetRegionBuys: true,
+            },
+          },
+        },
       }),
       this.prisma.holdingSnapshot.findMany({
         where: { account: { ...INVESTMENT, isActive: true }, date: { lte: today } },
@@ -78,6 +95,8 @@ export class SecurityListReader {
     const institutionPriced = await institutionPricedIds(this.prisma, ids);
     const items: SecurityListItem[] = securities.map((s) => {
       const latest = book.latest(s.id);
+      const used = s._count.holdings + s._count.transactions > 0;
+      const usedInTargets = s._count.targetClassBuys + s._count.targetRegionBuys > 0;
       return {
         id: s.id,
         label: labelOf(s),
@@ -93,6 +112,8 @@ export class SecurityListReader {
           : null,
         hasInstitutionPrice: institutionPriced.has(s.id),
         heldIn: heldIn.get(s.id) ?? 0,
+        added: s.userAdded && !used,
+        removeBlockedBy: s.userAdded && !used && usedInTargets ? USED_IN_TARGETS : null,
       };
     });
     items.sort(

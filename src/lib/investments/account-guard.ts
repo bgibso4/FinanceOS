@@ -4,10 +4,13 @@ import { BalanceSource } from './codes';
 
 const INVESTMENT: TrackingMode = 'investment';
 
-export class InvestmentInputError extends Error {
-  readonly status: 400 | 404;
+/** Why a security a target buys with can't leave the list. */
+export const USED_IN_TARGETS = 'Used in Targets: remove it there first';
 
-  constructor(message: string, status: 400 | 404 = 400) {
+export class InvestmentInputError extends Error {
+  readonly status: 400 | 404 | 409;
+
+  constructor(message: string, status: 400 | 404 | 409 = 400) {
     super(message);
     this.name = 'InvestmentInputError';
     this.status = status;

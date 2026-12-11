@@ -62,6 +62,8 @@ describe('SecurityListReader', () => {
         latest: { price: 11, date: '2026-10-08' },
         hasInstitutionPrice: false,
         heldIn: 1,
+        added: false,
+        removeBlockedBy: null,
       },
       {
         id: traded.id,
@@ -76,6 +78,8 @@ describe('SecurityListReader', () => {
         latest: null,
         hasInstitutionPrice: false,
         heldIn: 0,
+        added: false,
+        removeBlockedBy: null,
       },
     ]);
   });
@@ -124,6 +128,15 @@ describe('SecurityListReader', () => {
     const result = await list();
     expect(result.securities.map((s) => s.label)).toEqual(['AAA']);
     expect(result.securities[0].heldIn).toBe(0);
+  });
+
+  it('an added security that is later held is not marked added', async () => {
+    const a = await seedInvestmentAccount(prisma);
+    const s = await seedSecurity(prisma, { priceSymbol: 'AAA' });
+    await prisma.security.update({ where: { id: s.id }, data: { userAdded: true } });
+    expect((await byLabel()).get('AAA')).toMatchObject({ added: true, heldIn: 0 });
+    await hold(a.id, s.id, '2026-10-01', 2);
+    expect((await byLabel()).get('AAA')).toMatchObject({ added: false, heldIn: 1 });
   });
 
   it('labels cash by its currency, not its internal-id ticker or long name', async () => {

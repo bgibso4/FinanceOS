@@ -1,6 +1,6 @@
 import type { PrismaClient, Security } from '@prisma/client';
 import { systemClock, type Clock } from '@/lib/clock';
-import { InvestmentInputError } from '@/lib/investments/account-guard';
+import { InvestmentInputError, USED_IN_TARGETS } from '@/lib/investments/account-guard';
 import { utcDay } from '@/lib/investments/dates';
 import { isValidCurrency } from '@/lib/currency';
 import { institutionPricedIds } from './price-book';
@@ -66,6 +66,45 @@ export class SecurityCatalog {
       },
     });
     return { security, created: true };
+  }
+
+  /** Put a security on the Settings → Securities list though nothing holds it (created if new). */
+  async addToList(symbol: string): Promise<{ security: Security; created: boolean }> {
+    const { security, created } = await this.findOrCreateMarket(symbol);
+    if (security.userAdded) return { security, created };
+    return {
+      security: await this.prisma.security.update({
+        where: { id: security.id },
+        data: { userAdded: true },
+      }),
+      created,
+    };
+  }
+
+  /** Take an added security back off the list. The security stays; only the flag is cleared. */
+  async removeFromList(id: string): Promise<void> {
+    const security = await this.prisma.security.findUnique({
+      where: { id },
+      include: {
+        _count: {
+          select: {
+            holdings: true,
+            transactions: true,
+            targetClassBuys: true,
+            targetRegionBuys: true,
+          },
+        },
+      },
+    });
+    if (!security) throw new InvestmentInputError('Security not found', 404);
+    const { holdings, transactions, targetClassBuys, targetRegionBuys } = security._count;
+    if (!security.userAdded || holdings + transactions > 0) {
+      throw new InvestmentInputError('Only securities you added and don’t hold can be removed');
+    }
+    if (targetClassBuys + targetRegionBuys > 0) {
+      throw new InvestmentInputError(USED_IN_TARGETS, 409);
+    }
+    await this.prisma.security.update({ where: { id }, data: { userAdded: false } });
   }
 
   /**
