@@ -1,4 +1,19 @@
+import { MINUS } from '@/lib/currency';
 import type { LeftOutReason, PlanRate, PlanRow } from '@/lib/investments/targets/plan';
+
+/** Drift within this many points of target reads "on target". */
+export const DRIFT_BAND_PTS = 5;
+/** Drift bars reach their full half-width at this many points. */
+export const DRIFT_SCALE_PTS = 45;
+
+/** How far a target has drifted: now minus target, in percentage points. */
+export const driftPts = (row: PlanRow): number => (row.currentPct - row.targetPct) * 100;
+
+/** "on target" within the band, else "+42.3" / "−33.1". */
+export function driftText(pts: number): string {
+  if (Math.abs(pts) <= DRIFT_BAND_PTS) return 'on target';
+  return `${pts > 0 ? '+' : MINUS}${Math.abs(pts).toFixed(1)}`;
+}
 
 /** "1,000" or "$1,000" as 1000; empty, invalid or negative text is null. */
 export function parseAmount(text: string): number | null {

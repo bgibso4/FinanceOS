@@ -9,7 +9,7 @@ import {
   rateNote,
   rowTag,
   scaleNotes,
-} from '@/components/investments/invest-view';
+} from '@/components/investments/plan-view';
 import { fraction } from '@/components/investments/targets-kit';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';

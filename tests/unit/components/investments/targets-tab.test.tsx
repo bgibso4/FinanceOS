@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TargetsTab } from '@/components/investments/targets-tab';
 import { Pricing } from '@/lib/investments/codes';
+import type { SecurityListItem } from '@/lib/investments/security-list';
 import type { TargetSettingsView } from '@/lib/investments/targets/settings';
 import { finalTargets, targetTotals } from '@/lib/investments/targets/allocation';
 import { triggerSync } from '@/lib/cloud-sync';
@@ -68,7 +69,67 @@ function makeView(over: Partial<TargetSettingsView> = {}): TargetSettingsView {
   };
 }
 
+/** Holdings behind the targets-vs-now card: $3,000 of AAA on US, $1,000 of BBB on Fixed income,
+ * plus a left-out account, cash and an unassigned CAD fund. */
+function driftView(over: Partial<TargetSettingsView> = {}): TargetSettingsView {
+  const held = (
+    accountId: string,
+    securityId: string,
+    label: string,
+    valueBase: number,
+    kind: 'security' | 'cash' | 'account' = 'security',
+    currency = 'USD'
+  ) => ({ accountId, securityId, kind, label, currency, valueBase });
+  const base = makeView();
+  return makeView({
+    regions: regions.map((r) => (r.id === 'r-dev' ? { ...r, buySecurityId: 'sec-aaa' } : r)),
+    holdings: [
+      held('a-1', 'sec-aaa', 'AAA', 3000),
+      held('a-2', 'manual-a-2', 'Old RRSP', 500, 'account'),
+      held('a-3', 'sec-bbb', 'BBB', 1000),
+      held('a-3', 'cash-usd', 'Cash', 200, 'cash'),
+      held('a-3', 'sec-cad', 'XIC', 360, 'security', 'CAD'),
+    ],
+    rates: { USD: 1, CAD: 0.72 },
+    funds: [
+      { ...base.funds[0], valueBase: 3000, classId: 'c-stocks', regionId: 'r-us' },
+      {
+        securityId: 'sec-bbb',
+        label: 'BBB',
+        name: 'Bond fund',
+        heldIn: ['a-3'],
+        valueBase: 1000,
+        classId: 'c-fixed',
+        regionId: null,
+      },
+      {
+        securityId: 'sec-cad',
+        label: 'XIC',
+        name: 'Canada fund',
+        heldIn: ['a-3'],
+        valueBase: 360,
+        classId: null,
+        regionId: null,
+      },
+    ],
+    accounts: [
+      { ...base.accounts[0], valueBase: 3000 },
+      base.accounts[1],
+      {
+        id: 'a-3',
+        name: 'Roth',
+        institution: null,
+        balanceOnly: false,
+        inTargets: true,
+        valueBase: 1560,
+      },
+    ],
+    ...over,
+  });
+}
+
 let view: TargetSettingsView;
+let securityItems: SecurityListItem[];
 /** The reply to each PUT, by its body; the saved view by default. */
 let putReply: (body: { section: string }) => { status: number; body: unknown };
 
@@ -76,6 +137,10 @@ beforeEach(() => {
   localStorage.clear();
   vi.mocked(triggerSync).mockClear();
   view = makeView();
+  securityItems = [
+    makeSecurityItem({ id: 'sec-aaa', label: 'AAA', pricing: Pricing.Market }),
+    makeSecurityItem({ id: 'sec-old', label: 'OLDF', pricing: Pricing.None }),
+  ];
   putReply = () => ({ status: 200, body: view });
   global.fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     const key = `${init?.method ?? 'GET'} ${String(url)}`;
@@ -87,13 +152,7 @@ beforeEach(() => {
       return reply(status, body);
     }
     if (key === 'GET /api/investments/securities') {
-      return reply(200, {
-        symbolHint: '',
-        securities: [
-          makeSecurityItem({ id: 'sec-aaa', label: 'AAA', pricing: Pricing.Market }),
-          makeSecurityItem({ id: 'sec-old', label: 'OLDF', pricing: Pricing.None }),
-        ],
-      });
+      return reply(200, { symbolHint: '', securities: securityItems });
     }
     return reply(404, { error: 'Not mocked' });
   }) as unknown as typeof fetch;
@@ -121,7 +180,7 @@ describe('TargetsTab', () => {
     render(<TargetsTab />);
     await ready();
     for (const title of [
-      'Your targets',
+      'Your targets vs. now',
       'Asset classes',
       'Stocks by region',
       'Accounts',
@@ -134,7 +193,7 @@ describe('TargetsTab', () => {
     expect(card('Accounts').getByText('Balance only, no funds to count')).toBeTruthy();
     expect(card('Accounts').getByText('Fidelity')).toBeTruthy();
     expect(card('Accounts').getByText('1 of 2 counted')).toBeTruthy();
-    expect(card('Your targets').getByText('$1,000 in 1 counted account')).toBeTruthy();
+    expect(card('Your targets vs. now').getByText('$0 in 1 counted account')).toBeTruthy();
   });
 
   it('tilt previews the targets live, in the card and the summary', async () => {
@@ -146,7 +205,7 @@ describe('TargetsTab', () => {
     await setPct(user, card('Stocks by region').getByLabelText('Tilt for US (points)'), '20');
     expect(card('Stocks by region').getByText('76.3%')).toBeTruthy();
     expect(card('Stocks by region').getByText('61.0%')).toBeTruthy();
-    expect(card('Your targets').getByText('61.0%')).toBeTruthy();
+    expect(card('Your targets vs. now').getByText('61.0%')).toBeTruthy();
     expect(vi.mocked(global.fetch).mock.calls.length).toBe(calls);
   });
 
@@ -293,7 +352,7 @@ describe('TargetsTab', () => {
     await setPct(user, card('Asset classes').getByLabelText('Target for Crypto'), '0');
     expect(card('Asset classes').getByText('Total 95.00% · scaled to 100%')).toBeTruthy();
     // 80 of 95, split 56.27% to the US
-    expect(card('Your targets').getByText('47.4%')).toBeTruthy();
+    expect(card('Your targets vs. now').getByText('47.4%')).toBeTruthy();
     expect(saveButton()).toBeTruthy();
   });
 
@@ -404,7 +463,7 @@ describe('TargetsTab', () => {
     const user = userEvent.setup();
     const { unmount } = render(<TargetsTab />);
     await ready();
-    expect(screen.queryByRole('button', { name: 'Your targets' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Your targets vs. now' })).toBeNull();
     await user.click(card('Accounts').getByRole('checkbox', { name: /Old RRSP/ }));
     const header = card('Accounts').getByRole('button', { name: 'Accounts' });
     expect(header.getAttribute('aria-expanded')).toBe('true');
@@ -422,5 +481,188 @@ describe('TargetsTab', () => {
     expect(card('Accounts').queryByRole('checkbox')).toBeNull();
     await user.click(card('Accounts').getByRole('button', { name: 'Accounts' }));
     expect(card('Accounts').getAllByRole('checkbox')).toHaveLength(2);
+  });
+});
+
+describe('Your targets vs. now', () => {
+  const vsNow = () => card('Your targets vs. now');
+  const row = (name: string) => within(vsNow().getByRole('row', { name }));
+  const amount = () => vsNow().getByLabelText('New money') as HTMLInputElement;
+  const afterBar = () => vsNow().getByRole('img', { name: 'After allocation' });
+  const COLUMNS = ['name', 'target', 'now', 'bar', 'drift', 'trade', 'after'] as const;
+  /** A row's cells by column, as text. */
+  const cells = (name: string) => {
+    const tds = row(name).getAllByRole('cell');
+    return Object.fromEntries(COLUMNS.map((c, i) => [c, tds[i].textContent])) as Record<
+      (typeof COLUMNS)[number],
+      string
+    >;
+  };
+  const names = ['US', 'Developed ex-US', 'Emerging', 'Fixed income', 'Crypto'];
+
+  beforeEach(() => {
+    view = driftView();
+    securityItems.push(
+      makeSecurityItem({
+        id: 'sec-bbb',
+        label: 'BBB',
+        pricing: Pricing.Market,
+        latest: { price: 50, date: '2026-10-08' },
+      })
+    );
+  });
+
+  it('shows targets vs now with drift and no trades at first', async () => {
+    render(<TargetsTab />);
+    await ready();
+    expect(vsNow().getByText('$4,000 in 2 counted accounts · prices as of Oct 8')).toBeTruthy();
+    expect(vsNow().getByRole('button', { name: 'Buys only' }).getAttribute('aria-pressed')).toBe(
+      'true'
+    );
+    expect(amount().value).toBe('');
+    for (const name of names) expect(row(name).getByText('—')).toBeTruthy();
+    expect(cells('US').now).toBe('75.0%');
+    expect(row('US').getByText('+30.0')).toBeTruthy();
+    expect(row('Fixed income').getByText('+10.0')).toBeTruthy();
+    expect(row('Developed ex-US').getByText('−22.6')).toBeTruthy();
+    expect(row('Emerging').getByText('−12.4')).toBeTruthy();
+    expect(row('Crypto').getByText('on target')).toBeTruthy();
+    expect(vsNow().getByText('Buys $0 · Sells $0 · New money $0')).toBeTruthy();
+  });
+
+  it('new money suggests buys and moves the After bar', async () => {
+    render(<TargetsTab />);
+    await ready();
+    const user = userEvent.setup();
+    expect((afterBar().children[0] as HTMLElement).style.flexGrow).toBe('0.75');
+    await user.type(amount(), '1000');
+    expect(row('Developed ex-US').getByText(/^Buy \$/).className).toContain('var(--green)');
+    expect(row('Developed ex-US').getByText(/ AAA$/)).toBeTruthy();
+    expect(row('US').getByText('—')).toBeTruthy();
+    expect(cells('US').after).toBe('60.0%');
+    expect((afterBar().children[0] as HTMLElement).style.flexGrow).toBe('0.6');
+    expect(vsNow().getByText('Buys $1,000 · Sells $0 · New money $1,000')).toBeTruthy();
+  });
+
+  it('rebalance fully lists sells and buys', async () => {
+    render(<TargetsTab />);
+    await ready();
+    const user = userEvent.setup();
+    await user.click(vsNow().getByRole('button', { name: 'Rebalance fully' }));
+    // US target 0.8 × 55.9 / 99.34 of $4,000 is $1,800.69 against $3,000 held
+    const sell = row('US').getByText('Sell $1,199');
+    expect(sell.className).toContain('var(--red)');
+    expect(row('US').getByText('10.9 AAA')).toBeTruthy();
+    expect(row('Fixed income').getByText('Sell $400')).toBeTruthy();
+    expect(row('Fixed income').getByText('8.0 BBB')).toBeTruthy();
+    expect(row('Developed ex-US').getByText('Buy $903')).toBeTruthy();
+    expect(row('Emerging').getByText('Buy $497')).toBeTruthy();
+    expect(row('Emerging').getByText('Pick a fund to buy')).toBeTruthy();
+    expect(row('Crypto').getByText('Buy $200')).toBeTruthy();
+    expect(vsNow().getByText('Buys $1,599 · Sells $1,599 · New money $0')).toBeTruthy();
+  });
+
+  it('a sell spread over several funds names them', async () => {
+    view = driftView({
+      holdings: [
+        ...driftView().holdings,
+        {
+          accountId: 'a-1',
+          securityId: 'sec-old',
+          kind: 'security',
+          label: 'OLDF',
+          currency: 'USD',
+          valueBase: 500,
+        },
+      ],
+      funds: [
+        ...driftView().funds,
+        {
+          securityId: 'sec-old',
+          label: 'OLDF',
+          name: 'Old fund',
+          heldIn: ['a-1'],
+          valueBase: 500,
+          classId: 'c-stocks',
+          regionId: 'r-us',
+        },
+      ],
+    });
+    render(<TargetsTab />);
+    await ready();
+    const user = userEvent.setup();
+    await user.click(vsNow().getByRole('button', { name: 'Rebalance fully' }));
+    expect(row('US').getByText('across AAA, OLDF')).toBeTruthy();
+  });
+
+  it('junk amounts count as nothing', async () => {
+    render(<TargetsTab />);
+    await ready();
+    const user = userEvent.setup();
+    for (const junk of ['abc', '-5']) {
+      await user.clear(amount());
+      await user.type(amount(), junk);
+      expect(amount().value).toBe(junk);
+      for (const name of names) expect(row(name).getByText('—')).toBeTruthy();
+      expect(row('US').getByText('+30.0')).toBeTruthy();
+      expect(vsNow().getByText('Buys $0 · Sells $0 · New money $0')).toBeTruthy();
+    }
+  });
+
+  it('follows an unsaved fund assignment', async () => {
+    render(<TargetsTab />);
+    await ready();
+    const user = userEvent.setup();
+    await user.selectOptions(card('Funds').getByLabelText('Target for AAA'), 'Fixed income');
+    expect(cells('US').now).toBe('0.0%');
+    expect(cells('Fixed income').now).toBe('100.0%');
+    expect(puts()).toHaveLength(0);
+  });
+
+  it('follows an unsaved account untick', async () => {
+    render(<TargetsTab />);
+    await ready();
+    const user = userEvent.setup();
+    await user.click(card('Accounts').getByRole('checkbox', { name: /Roth/ }));
+    expect(cells('US').now).toBe('100.0%');
+    expect(cells('Fixed income').now).toBe('0.0%');
+    expect(vsNow().getByText('$3,000 in 1 counted account · prices as of Oct 8')).toBeTruthy();
+  });
+
+  it('not ready without targets', async () => {
+    view = driftView({ classes: classes.map((c) => ({ ...c, pct: 0 })) });
+    render(<TargetsTab />);
+    await ready();
+    expect(
+      vsNow().getByText('Set class targets and country weights to see how you compare.')
+    ).toBeTruthy();
+    expect(vsNow().queryByRole('table')).toBeNull();
+  });
+
+  it('not ready with a bad tilt', async () => {
+    render(<TargetsTab />);
+    await ready();
+    const user = userEvent.setup();
+    await setPct(
+      user,
+      card('Stocks by region').getByLabelText('Tilt for Emerging (points)'),
+      '-20'
+    );
+    expect(vsNow().getByText('Fix the region tilts below to see how you compare.')).toBeTruthy();
+  });
+
+  it('left out and rates in the footer', async () => {
+    render(<TargetsTab />);
+    await ready();
+    const left = within(vsNow().getByRole('list', { name: 'Left out' }));
+    expect(left.getByText('Old RRSP')).toBeTruthy();
+    expect(left.getByText('Account left out')).toBeTruthy();
+    expect(left.getByText('$500')).toBeTruthy();
+    expect(left.getByText('Cash · Roth')).toBeTruthy();
+    expect(left.getByText('Cash waiting to be invested')).toBeTruthy();
+    expect(left.getByText('XIC · Roth')).toBeTruthy();
+    expect(left.getByText('Not counted toward a target')).toBeTruthy();
+    expect(vsNow().getByText('CAD converted at 0.72.')).toBeTruthy();
+    expect(vsNow().getByText('Your country weights add to 99.34%; scaled to 100%.')).toBeTruthy();
   });
 });

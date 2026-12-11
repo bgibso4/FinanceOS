@@ -3,14 +3,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { SaveBar } from '@/components/settings/general/save-bar';
 import { triggerSync } from '@/lib/cloud-sync';
+import { localDay } from '@/lib/dates';
 import { Pricing } from '@/lib/investments/codes';
-import type { SecurityList } from '@/lib/investments/security-list';
+import type { SecurityList, SecurityListItem } from '@/lib/investments/security-list';
 import {
   finalTargets,
   targetKey,
   targetTotals,
   tiltProblem,
+  type FinalTarget,
 } from '@/lib/investments/targets/allocation';
+import { planInputs } from '@/lib/investments/targets/plan';
 import type { TargetChange, TargetSettingsView } from '@/lib/investments/targets/settings';
 import { errorText, sendJson } from './editor-kit';
 import {
@@ -20,8 +23,9 @@ import {
   type CountryItem,
   type RegionItem,
 } from './targets-cards';
-import { AccountsCard, FundsCard, SummaryCard } from './targets-counts';
+import { AccountsCard, FundsCard } from './targets-counts';
 import { segmentColor, useDraft, type BuyOption } from './targets-kit';
+import { TargetsVsNowCard } from './targets-vs-now';
 
 const NONE: never[] = [];
 
@@ -37,6 +41,14 @@ const SECTION_LABEL: Record<Section, string> = {
   accounts: 'Accounts',
 };
 
+const savedKey = (f: Fund) => targetKey(f.classId ?? '', f.regionId);
+
+/** The target a fund counts toward as drafted; '' (Not counted) when that target is not there. */
+function shownKeyOf(f: Fund, fundEdits: Record<string, string>, final: FinalTarget[]): string {
+  const key = fundEdits[f.securityId] ?? savedKey(f);
+  return final.some((t) => t.key === key) ? key : '';
+}
+
 const COLUMN_TITLE =
   'mb-[-6px] ml-0.5 text-[10.5px] font-medium uppercase tracking-wide text-[var(--text-muted)]';
 
@@ -46,7 +58,7 @@ const COLUMN_TITLE =
  */
 export function TargetsTab() {
   const [view, setView] = useState<TargetSettingsView | null>(null);
-  const [buyOptions, setBuyOptions] = useState<BuyOption[]>([]);
+  const [securities, setSecurities] = useState<SecurityListItem[]>(NONE);
   const [failed, setFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -67,11 +79,7 @@ export function TargetsTab() {
         ]);
         if (!live) return;
         setView(targets);
-        setBuyOptions(
-          securities.securities
-            .filter((s) => s.pricing === Pricing.Market)
-            .map((s) => ({ id: s.id, label: s.label }))
-        );
+        setSecurities(securities.securities);
       } catch {
         if (live) setFailed(true);
       }
@@ -91,6 +99,30 @@ export function TargetsTab() {
     [classes.rows, regions.rows, countries.rows]
   );
   const final = useMemo(() => finalTargets(setup), [setup]);
+  const buyOptions = useMemo<BuyOption[]>(
+    () =>
+      securities
+        .filter((s) => s.pricing === Pricing.Market)
+        .map((s) => ({ id: s.id, label: s.label })),
+    [securities]
+  );
+  // What the plan counts, as the drafts stand: unsaved fund targets and account ticks included.
+  const inputs = useMemo(
+    () =>
+      view &&
+      planInputs(
+        view,
+        securities,
+        {
+          assignments: Object.fromEntries(
+            view.funds.map((f) => [f.securityId, shownKeyOf(f, fundEdits, final) || null])
+          ),
+          inTargets: accountEdits,
+        },
+        localDay()
+      ),
+    [view, securities, fundEdits, accountEdits, final]
+  );
 
   if (failed) {
     return (
@@ -103,12 +135,8 @@ export function TargetsTab() {
     return <p className="py-6 text-center text-sm text-[var(--text-secondary)]">Loading…</p>;
   }
 
-  const savedKey = (f: Fund) => targetKey(f.classId ?? '', f.regionId);
   // A fund pointing at a target that is not there shows, and saves, as Not counted.
-  const shownKey = (f: Fund) => {
-    const key = fundEdits[f.securityId] ?? savedKey(f);
-    return final.some((t) => t.key === key) ? key : '';
-  };
+  const shownKey = (f: Fund) => shownKeyOf(f, fundEdits, final);
   const isTicked = (id: string) =>
     accountEdits[id] ?? view.accounts.find((a) => a.id === id)?.inTargets ?? false;
 
@@ -225,14 +253,7 @@ export function TargetsTab() {
   const split = classes.rows.find((c) => c.splitByRegion);
   return (
     <div className="max-w-[1320px] space-y-4 pb-24">
-      <SummaryCard
-        accounts={view.accounts}
-        buyOptions={buyOptions}
-        colorOf={colorOf}
-        currency={view.baseCurrency}
-        final={final}
-        isTicked={isTicked}
-      />
+      {inputs && <TargetsVsNowCard colorOf={colorOf} inputs={inputs} setup={setup} />}
       <div className="grid items-start gap-4 min-[1100px]:grid-cols-2">
         <div className="grid min-w-0 gap-4">
           <p className={COLUMN_TITLE}>Targets</p>

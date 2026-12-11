@@ -72,7 +72,7 @@ export type PlanRow = {
   trade: number;
   afterPct: number;
   shares: number | null;
-  /** Labels of the funds to sell from when there is more than one, largest first. */
+  /** On a sell, labels of the funds held toward the target, largest first; shares only for one. */
   sellAcross: string[];
 };
 
@@ -198,11 +198,10 @@ export function planFrom(
         entry.value += h.valueBase;
         byFund.set(h.securityId, entry);
       }
+      sellAcross = [...byFund.values()].sort((a, b) => b.value - a.value).map((e) => e.label);
       if (byFund.size === 1) {
         const q = quotes[[...byFund.keys()][0]];
         if (q?.price) shares = shareCount(-trade, q);
-      } else {
-        sellAcross = [...byFund.values()].sort((a, b) => b.value - a.value).map((e) => e.label);
       }
     }
     return {

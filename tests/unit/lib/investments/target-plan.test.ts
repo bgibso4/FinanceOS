@@ -305,7 +305,7 @@ describe('planFrom', () => {
       true
     );
     // 900 counted; US target 450 against 700 → sell 250 → 12.5 shares
-    expect(rowOf(p, 'US')).toMatchObject({ trade: -250, shares: 12.5, sellAcross: [] });
+    expect(rowOf(p, 'US')).toMatchObject({ trade: -250, shares: 12.5, sellAcross: ['Fund u1'] });
   });
 
   it('sell across several funds names them, largest first', () => {
