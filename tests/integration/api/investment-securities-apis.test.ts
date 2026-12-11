@@ -149,6 +149,26 @@ describe('investment securities APIs', () => {
       expect((await listed())[0].removeBlockedBy).toBe('Used in Targets: remove it there first');
     });
 
+    it('DELETE refuses while a class buys with it', async () => {
+      const { security } = await (await create(json('POST', { symbol: 'AAA', add: true }))).json();
+      await testPrisma.targetClass.create({
+        data: { name: 'Bonds', pct: 20, sortOrder: 0, buySecurityId: security.id },
+      });
+      const res = await remove(json('DELETE', {}), params(security.id));
+      expect(res.status).toBe(409);
+      expect((await listed())[0].removeBlockedBy).toBe('Used in Targets: remove it there first');
+    });
+
+    it('a target-blocked security that is not added still reports removeBlockedBy', async () => {
+      const s = await seedSecurity(testPrisma, { priceSymbol: 'TTT' });
+      await testPrisma.targetClass.create({
+        data: { name: 'Bonds', pct: 20, sortOrder: 0, buySecurityId: s.id },
+      });
+      await testPrisma.security.update({ where: { id: s.id }, data: { userAdded: true } });
+      const [row] = await listed();
+      expect(row.removeBlockedBy).toBe('Used in Targets: remove it there first');
+    });
+
     it('DELETE refuses a held security and one not added', async () => {
       const a = await seedInvestmentAccount(testPrisma);
       const held = await seedSecurity(testPrisma, { priceSymbol: 'HHH' });

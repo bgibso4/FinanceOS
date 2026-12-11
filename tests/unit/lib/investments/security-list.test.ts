@@ -139,6 +139,28 @@ describe('SecurityListReader', () => {
     expect((await byLabel()).get('AAA')).toMatchObject({ added: false, heldIn: 1 });
   });
 
+  it('added ignores holdings outside investment accounts but not trades', async () => {
+    const a = await seedInvestmentAccount(prisma);
+    const traded = await seedSecurity(prisma, { priceSymbol: 'TRD' });
+    const other = await seedSecurity(prisma, { priceSymbol: 'OTH' });
+    await prisma.security.updateMany({ data: { userAdded: true } });
+    await seedTrade(prisma, {
+      accountId: a.id,
+      securityId: traded.id,
+      date: '2026-10-01',
+      type: 'buy',
+      quantity: 1,
+      amount: 10,
+    });
+    const bank = await prisma.account.create({
+      data: { ...createAccountData({ type: 'checking' }), trackingMode: 'manual' },
+    });
+    await hold(bank.id, other.id, '2026-10-01', 3);
+    const rows = await byLabel();
+    expect(rows.get('TRD')).toMatchObject({ added: false });
+    expect(rows.get('OTH')).toMatchObject({ added: true });
+  });
+
   it('labels cash by its currency, not its internal-id ticker or long name', async () => {
     const a = await seedInvestmentAccount(prisma);
     const cash = await prisma.security.create({

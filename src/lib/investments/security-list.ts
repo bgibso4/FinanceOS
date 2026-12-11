@@ -5,7 +5,7 @@ import { PriceBook, institutionPricedIds } from '@/lib/prices/price-book';
 import { SecurityType, type Pricing } from './codes';
 import { latestSets } from './current-holdings';
 import { isoDay, utcDay } from './dates';
-import { USED_IN_TARGETS } from './account-guard';
+import { SECURITY_USAGE_COUNT, USED_IN_TARGETS, securityUsage } from './account-guard';
 import { isManualHoldingSecurity } from './entered-balances';
 
 /** One row of Settings → Securities (spec 2026-10-14 §6). */
@@ -65,14 +65,7 @@ export class SecurityListReader {
         },
         include: {
           proxy: { select: { priceSymbol: true } },
-          _count: {
-            select: {
-              holdings: { where: { account: INVESTMENT } },
-              transactions: { where: { account: INVESTMENT } },
-              targetClassBuys: true,
-              targetRegionBuys: true,
-            },
-          },
+          _count: SECURITY_USAGE_COUNT,
         },
       }),
       this.prisma.holdingSnapshot.findMany({
@@ -95,8 +88,7 @@ export class SecurityListReader {
     const institutionPriced = await institutionPricedIds(this.prisma, ids);
     const items: SecurityListItem[] = securities.map((s) => {
       const latest = book.latest(s.id);
-      const used = s._count.holdings + s._count.transactions > 0;
-      const usedInTargets = s._count.targetClassBuys + s._count.targetRegionBuys > 0;
+      const { heldOrTraded, usedInTargets } = securityUsage(s._count);
       return {
         id: s.id,
         label: labelOf(s),
@@ -112,8 +104,8 @@ export class SecurityListReader {
           : null,
         hasInstitutionPrice: institutionPriced.has(s.id),
         heldIn: heldIn.get(s.id) ?? 0,
-        added: s.userAdded && !used,
-        removeBlockedBy: s.userAdded && !used && usedInTargets ? USED_IN_TARGETS : null,
+        added: s.userAdded && !heldOrTraded,
+        removeBlockedBy: usedInTargets ? USED_IN_TARGETS : null,
       };
     });
     items.sort(

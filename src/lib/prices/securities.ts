@@ -1,6 +1,11 @@
 import type { PrismaClient, Security } from '@prisma/client';
 import { systemClock, type Clock } from '@/lib/clock';
-import { InvestmentInputError, USED_IN_TARGETS } from '@/lib/investments/account-guard';
+import {
+  InvestmentInputError,
+  SECURITY_USAGE_COUNT,
+  USED_IN_TARGETS,
+  securityUsage,
+} from '@/lib/investments/account-guard';
 import { utcDay } from '@/lib/investments/dates';
 import { isValidCurrency } from '@/lib/currency';
 import { institutionPricedIds } from './price-book';
@@ -85,23 +90,14 @@ export class SecurityCatalog {
   async removeFromList(id: string): Promise<void> {
     const security = await this.prisma.security.findUnique({
       where: { id },
-      include: {
-        _count: {
-          select: {
-            holdings: true,
-            transactions: true,
-            targetClassBuys: true,
-            targetRegionBuys: true,
-          },
-        },
-      },
+      include: { _count: SECURITY_USAGE_COUNT },
     });
     if (!security) throw new InvestmentInputError('Security not found', 404);
-    const { holdings, transactions, targetClassBuys, targetRegionBuys } = security._count;
-    if (!security.userAdded || holdings + transactions > 0) {
+    const { heldOrTraded, usedInTargets } = securityUsage(security._count);
+    if (!security.userAdded || heldOrTraded) {
       throw new InvestmentInputError('Only securities you added and don’t hold can be removed');
     }
-    if (targetClassBuys + targetRegionBuys > 0) {
+    if (usedInTargets) {
       throw new InvestmentInputError(USED_IN_TARGETS, 409);
     }
     await this.prisma.security.update({ where: { id }, data: { userAdded: false } });

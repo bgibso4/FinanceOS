@@ -1,11 +1,36 @@
 import type { Account, PrismaClient } from '@prisma/client';
-import type { TrackingMode } from '@/lib/account-defaults';
+import { INVESTMENT_TRACKING_MODE, type TrackingMode } from '@/lib/account-defaults';
 import { BalanceSource } from './codes';
 
 const INVESTMENT: TrackingMode = 'investment';
 
 /** Why a security a target buys with can't leave the list. */
 export const USED_IN_TARGETS = 'Used in Targets: remove it there first';
+
+/**
+ * Counts that say how a security is used: held or traded in an investment account (the one rule
+ * for "held or traded"), and bought with by a target. Select it as `_count` on a Security.
+ */
+export const SECURITY_USAGE_COUNT = {
+  select: {
+    holdings: { where: { account: { trackingMode: INVESTMENT_TRACKING_MODE } } },
+    transactions: { where: { account: { trackingMode: INVESTMENT_TRACKING_MODE } } },
+    targetClassBuys: true,
+    targetRegionBuys: true,
+  },
+} as const;
+
+export function securityUsage(count: {
+  holdings: number;
+  transactions: number;
+  targetClassBuys: number;
+  targetRegionBuys: number;
+}) {
+  return {
+    heldOrTraded: count.holdings + count.transactions > 0,
+    usedInTargets: count.targetClassBuys + count.targetRegionBuys > 0,
+  };
+}
 
 export class InvestmentInputError extends Error {
   readonly status: 400 | 404 | 409;
