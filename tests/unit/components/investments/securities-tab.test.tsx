@@ -181,6 +181,8 @@ describe('SecuritiesTab', () => {
   };
 
   it('adds a security from the panel and highlights it', async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
     const synced = vi.fn();
     window.addEventListener('financeos-sync-trigger', synced);
     render(<SecuritiesTab focusId={null} />);
@@ -190,6 +192,7 @@ describe('SecuritiesTab', () => {
     expect(added).toHaveAttribute('aria-current', 'true');
     expect(within(added).getByText('Added')).toBeInTheDocument();
     expect(within(added).getByText('Not held')).toBeInTheDocument();
+    expect(scrolled.mock.contexts).toContain(added);
     const post = vi.mocked(global.fetch).mock.calls.find(([, i]) => i?.method === 'POST');
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ symbol: 'VXUS', add: true });
     expect(screen.queryByPlaceholderText('Ticker or fund name, e.g. VXUS')).toBeNull();
@@ -239,7 +242,11 @@ describe('SecuritiesTab', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'Remove VXUS' }));
       list = LIST;
+      const synced = vi.fn();
+      window.addEventListener('financeos-sync-trigger', synced);
       await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+      await waitFor(() => expect(synced).toHaveBeenCalledTimes(1));
+      window.removeEventListener('financeos-sync-trigger', synced);
       await waitFor(() => expect(screen.queryByRole('listitem', { name: 'VXUS' })).toBeNull());
       expect(urls()).toContain('DELETE /api/investments/securities/sec-vxus');
     });

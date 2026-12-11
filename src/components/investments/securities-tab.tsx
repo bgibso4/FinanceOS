@@ -73,6 +73,7 @@ function SecurityRow({
   highlighted,
   rowRef,
   confirming,
+  removing,
   removeError,
   onEdit,
   onAskRemove,
@@ -83,6 +84,7 @@ function SecurityRow({
   highlighted: boolean;
   rowRef?: Ref<HTMLLIElement>;
   confirming: boolean;
+  removing: boolean;
   removeError: string | null;
   onEdit: () => void;
   onAskRemove: () => void;
@@ -172,6 +174,7 @@ function SecurityRow({
           </Button>
           <Button
             className="h-7 px-2.5 py-0 text-xs"
+            disabled={removing}
             type="button"
             variant="destructive"
             onClick={onRemove}
@@ -194,6 +197,7 @@ export function SecuritiesTab({ focusId }: { focusId: string | null }) {
   const [highlighted, setHighlighted] = useState(focusId);
   const [panelOpen, setPanelOpen] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
   const focusRow = useRef<HTMLLIElement>(null);
 
@@ -224,7 +228,7 @@ export function SecuritiesTab({ focusId }: { focusId: string | null }) {
   // A deep-linked row is brought into view once the list arrives.
   useEffect(() => {
     if (list) focusRow.current?.scrollIntoView?.({ block: 'center' });
-  }, [list]);
+  }, [list, highlighted]);
 
   // The highlight lasts until the next click anywhere.
   useEffect(() => {
@@ -260,12 +264,16 @@ export function SecuritiesTab({ focusId }: { focusId: string | null }) {
   };
 
   const remove = async (id: string) => {
+    if (removing) return;
+    setRemoving(true);
     try {
       await sendJson(`/api/investments/securities/${id}`, 'DELETE');
     } catch (err) {
       setRemoveError(errorText(err));
+      setRemoving(false);
       return;
     }
+    setRemoving(false);
     setConfirming(null);
     triggerSync();
     await load();
@@ -387,6 +395,7 @@ export function SecuritiesTab({ focusId }: { focusId: string | null }) {
                     confirming={s.id === confirming}
                     highlighted={s.id === highlighted}
                     removeError={s.id === confirming ? removeError : null}
+                    removing={removing}
                     rowRef={s.id === highlighted ? focusRow : undefined}
                     security={s}
                     onAskRemove={() => askRemove(s.id)}
