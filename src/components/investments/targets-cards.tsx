@@ -29,8 +29,9 @@ export type CountryItem = Items<'countries'>[number];
 const SCROLL = 'overflow-x-auto';
 const CLASS_GRID =
   'grid min-w-[380px] grid-cols-[minmax(110px,1fr)_76px_minmax(120px,150px)_28px] items-center gap-x-3';
+// Fits the ~514px a card gets in the two-column layout at 1280px; narrower than that it scrolls.
 const REGION_GRID =
-  'grid min-w-[610px] grid-cols-[16px_minmax(150px,1fr)_62px_76px_64px_58px_minmax(84px,104px)_28px] items-center gap-x-3';
+  'grid min-w-[496px] grid-cols-[12px_minmax(128px,1fr)_48px_64px_56px_50px_68px_28px] items-center gap-x-1.5';
 const ROW = 'min-h-9 py-[3px]';
 
 export function ClassesCard({
