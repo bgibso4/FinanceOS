@@ -5,7 +5,12 @@ import { SaveBar } from '@/components/settings/general/save-bar';
 import { triggerSync } from '@/lib/cloud-sync';
 import { Pricing } from '@/lib/investments/codes';
 import type { SecurityList } from '@/lib/investments/security-list';
-import { finalTargets, targetKey, targetTotals } from '@/lib/investments/targets/allocation';
+import {
+  finalTargets,
+  targetKey,
+  targetTotals,
+  tiltProblem,
+} from '@/lib/investments/targets/allocation';
 import type { TargetChange, TargetSettingsView } from '@/lib/investments/targets/settings';
 import { errorText, sendJson } from './editor-kit';
 import {
@@ -240,6 +245,7 @@ export function TargetsTab() {
             draft={regions}
             final={final}
             split={split}
+            tiltError={tiltProblem(setup)}
           />
         </div>
         <div className="grid min-w-0 gap-4">

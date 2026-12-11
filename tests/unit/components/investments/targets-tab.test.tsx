@@ -141,10 +141,38 @@ describe('TargetsTab', () => {
     const user = userEvent.setup();
     expect(card('Stocks by region').queryByText('61.0%')).toBeNull();
     const calls = vi.mocked(global.fetch).mock.calls.length;
-    await setPct(user, card('Stocks by region').getByLabelText('Tilt for US'), '20');
+    await setPct(user, card('Stocks by region').getByLabelText('Tilt for US (points)'), '20');
+    expect(card('Stocks by region').getByText('76.3%')).toBeTruthy();
     expect(card('Stocks by region').getByText('61.0%')).toBeTruthy();
     expect(card('Your targets').getByText('61.0%')).toBeTruthy();
     expect(vi.mocked(global.fetch).mock.calls.length).toBe(calls);
+  });
+
+  it("shows each region's share of stocks", async () => {
+    render(<TargetsTab />);
+    await ready();
+    expect(card('Stocks by region').getByText('Share of stocks')).toBeTruthy();
+    expect(card('Stocks by region').getByText('56.3%')).toBeTruthy();
+  });
+
+  it('shows a tilt problem under the region card', async () => {
+    render(<TargetsTab />);
+    await ready();
+    const user = userEvent.setup();
+    await setPct(
+      user,
+      card('Stocks by region').getByLabelText('Tilt for Emerging (points)'),
+      '-20'
+    );
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Tilts leave Emerging below 0% of Stocks'
+    );
+  });
+
+  it('labels tilt in points', async () => {
+    render(<TargetsTab />);
+    await ready();
+    expect(card('Stocks by region').getByLabelText('Tilt for US (points)')).toBeTruthy();
   });
 
   it('saves every changed section with one button, in order', async () => {
@@ -279,7 +307,7 @@ describe('TargetsTab', () => {
     render(<TargetsTab />);
     await ready();
     const user = userEvent.setup();
-    const tilt = card('Stocks by region').getByLabelText('Tilt for US');
+    const tilt = card('Stocks by region').getByLabelText('Tilt for US (points)');
     await setPct(user, tilt, '+20');
     expect(card('Stocks by region').getByText('61.0%')).toBeTruthy();
     await user.type(tilt, 'abc');
@@ -327,7 +355,7 @@ describe('TargetsTab', () => {
     expect(screen.getByText('Unsaved changes: Countries')).toBeTruthy();
     await user.click(regionsCard.getByRole('button', { name: 'Remove USA' }));
     await user.click(regionsCard.getByRole('button', { name: 'Remove US' }));
-    expect(regionsCard.queryByLabelText('Tilt for US')).toBeNull();
+    expect(regionsCard.queryByLabelText('Tilt for US (points)')).toBeNull();
     await user.click(saveButton()!);
     await waitFor(() => expect(puts()).toHaveLength(2));
     expect(puts().map((p) => p.section)).toEqual(['regions', 'countries']);

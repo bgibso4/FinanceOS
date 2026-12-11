@@ -39,11 +39,14 @@ export const totalNote = (total: number, label = 'Total') =>
 export function PctInput({
   label,
   signed,
+  suffix = '%',
   value,
   onChange,
 }: {
   label: string;
   signed?: boolean;
+  /** Unit shown inside the field. */
+  suffix?: string;
   value: number;
   onChange: (n: number) => void;
 }) {
@@ -71,7 +74,7 @@ export function PctInput({
         aria-hidden
         className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11.5px] text-[var(--text-muted)]"
       >
-        %
+        {suffix}
       </span>
     </span>
   );
