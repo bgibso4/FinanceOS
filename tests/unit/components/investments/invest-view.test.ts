@@ -6,7 +6,7 @@ import {
   rowTag,
   scaleNotes,
 } from '@/components/investments/invest-view';
-import type { PlanRow } from '@/lib/investments/targets/planner';
+import type { PlanRow } from '@/lib/investments/targets/plan';
 
 const row = (className: string | null, name: string) => ({ className, name }) as PlanRow;
 

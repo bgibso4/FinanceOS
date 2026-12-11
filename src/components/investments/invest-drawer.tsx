@@ -16,7 +16,7 @@ import { Card } from '@/components/ui/card';
 import { Drawer } from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/cn';
-import type { InvestPlan, PlanRow } from '@/lib/investments/targets/planner';
+import type { InvestPlan, PlanRow } from '@/lib/investments/targets/plan';
 
 const QUICK_AMOUNTS = [500, 1000, 2500, 5000];
 const DEBOUNCE_MS = 250;
@@ -297,15 +297,9 @@ function RowView({ hasAmt, money, row }: { hasAmt: boolean; money: Money; row: P
         <tr>
           <td className="px-2 pb-2" colSpan={4}>
             <div className="rounded-lg bg-[var(--bg-surface)] p-2.5 text-[12px] text-[var(--text-secondary)]">
-              <div className={`mb-1 flex justify-between ${MUTED}`}>
-                <span>What you hold here</span>
-                <span>Value</span>
-              </div>
-              {row.holdings.map((h) => (
-                <div key={`${h.accountId}-${h.securityId}`} className="flex justify-between">
-                  <span>{`${h.label} · ${h.accountName}`}</span>
-                  <span className="font-mono">{money(h.value)}</span>
-                </div>
+              <div className={`mb-1 ${MUTED}`}>What you hold here</div>
+              {row.sellAcross.map((label, i) => (
+                <div key={`${i}-${label}`}>{label}</div>
               ))}
             </div>
           </td>

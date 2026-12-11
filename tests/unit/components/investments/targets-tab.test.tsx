@@ -33,6 +33,8 @@ function makeView(over: Partial<TargetSettingsView> = {}): TargetSettingsView {
     ...setup,
     final: finalTargets(setup),
     totals: targetTotals(setup),
+    holdings: [],
+    rates: { USD: 1 },
     funds: [
       {
         securityId: 'sec-aaa',

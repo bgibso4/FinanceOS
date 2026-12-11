@@ -14,6 +14,7 @@ import {
   type RegionInput,
   type TargetSetup,
 } from './allocation';
+import type { PlanHolding } from './plan';
 import { loadCurrentHoldings } from './load-holdings';
 import { DEFAULT_CLASSES, DEFAULT_COUNTRIES, DEFAULT_REGIONS } from './defaults';
 
@@ -51,6 +52,10 @@ export type TargetSettingsView = {
     inTargets: boolean;
     valueBase: number;
   }[];
+  /** Every current holding in every account, for the browser's plan. */
+  holdings: PlanHolding[];
+  /** One unit of each currency in base, for every currency of the holdings, accounts and securities. */
+  rates: Record<string, number>;
 };
 
 export type TargetChange =
@@ -154,12 +159,13 @@ export class TargetSettingsService {
   async read(): Promise<TargetSettingsView> {
     const setup = await this.setup();
     const today = utcDay(this.clock.now());
-    const [{ accounts, baseCurrency, rows }, securities] = await Promise.all([
+    const [{ accounts, baseCurrency, rates, rows }, securities, currencies] = await Promise.all([
       loadCurrentHoldings(this.prisma, this.holdings, today),
       this.prisma.security.findMany({
         where: { OR: [{ targetClassId: { not: null } }, { targetRegionId: { not: null } }] },
         select: { id: true, targetClassId: true, targetRegionId: true },
       }),
+      this.prisma.security.findMany({ select: { currency: true }, distinct: ['currency'] }),
     ]);
     const assigned = new Map(securities.map((s) => [s.id, s]));
     const balanceOnly = new Set(rows.filter((r) => r.kind === 'account').map((r) => r.accountId));
@@ -189,6 +195,24 @@ export class TargetSettingsService {
       final: finalTargets(setup),
       totals: targetTotals(setup),
       funds,
+      holdings: rows.map(({ accountId, securityId, kind, label, currency, valueBase }) => ({
+        accountId,
+        securityId,
+        kind,
+        label,
+        currency,
+        valueBase,
+      })),
+      rates: Object.fromEntries(
+        [
+          ...new Set([
+            baseCurrency,
+            ...rows.map((r) => r.currency),
+            ...accounts.map((a) => a.currency),
+            ...currencies.map((c) => c.currency),
+          ]),
+        ].map((c) => [c, c === baseCurrency ? 1 : rates.rate(c, baseCurrency)])
+      ),
       accounts: accounts.map((a) => ({
         id: a.id,
         name: a.name,

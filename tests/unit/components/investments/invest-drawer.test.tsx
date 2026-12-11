@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { InvestDrawer } from '@/components/investments/invest-drawer';
-import type { InvestPlan, PlanRow } from '@/lib/investments/targets/planner';
+import type { InvestPlan, PlanRow } from '@/lib/investments/targets/plan';
 
 const fund = (ticker: string, over: Record<string, unknown> = {}) => ({
   securityId: `sec-${ticker}`,
@@ -27,7 +27,7 @@ function makeRow(over: Partial<PlanRow> = {}): PlanRow {
     trade: 589.2,
     afterPct: 0.43,
     shares: 7.201,
-    holdings: [],
+    sellAcross: [],
     ...over,
   };
 }
@@ -117,15 +117,7 @@ describe('InvestDrawer', () => {
               makeRow({
                 trade: -400,
                 shares: null,
-                holdings: [
-                  {
-                    accountId: 'a1',
-                    securityId: 's1',
-                    label: 'VTI',
-                    accountName: 'Brokerage',
-                    value: 5000,
-                  },
-                ],
+                sellAcross: ['VTI · Brokerage'],
               }),
             ],
           })
@@ -261,10 +253,7 @@ describe('InvestDrawer', () => {
         rows: [
           makeRow({
             trade: -50,
-            holdings: [
-              { accountId: 'a1', securityId: 's1', label: 'VTI', accountName: 'Q', value: 1 },
-              { accountId: 'a2', securityId: 's1', label: 'VTI', accountName: 'Q', value: 2 },
-            ],
+            sellAcross: ['VTI · Q', 'VTI · Q'],
           }),
         ],
       });

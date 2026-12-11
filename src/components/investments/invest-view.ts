@@ -1,4 +1,4 @@
-import type { LeftOutReason, PlanRate, PlanRow } from '@/lib/investments/targets/planner';
+import type { LeftOutReason, PlanRate, PlanRow } from '@/lib/investments/targets/plan';
 
 /** "1,000" or "$1,000" as 1000; empty, invalid or negative text is null. */
 export function parseAmount(text: string): number | null {

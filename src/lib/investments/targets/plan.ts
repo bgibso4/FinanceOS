@@ -2,13 +2,16 @@
 import { addDays, isoDay, utcDay } from '../dates';
 import type { HoldingKind } from '../holdings-view';
 import { roundCents } from '../money';
+import type { SecurityListItem } from '../security-list';
 import {
   finalTargets,
   planTrades,
+  targetKey,
   targetTotals,
   tiltProblem,
   type TargetSetup,
 } from './allocation';
+import type { TargetSettingsView } from './settings';
 
 /** A price is stale when it is more than this many days older than today. */
 const STALE_AFTER_DAYS = 3;
@@ -238,5 +241,43 @@ export function planFrom(
       .map((currency) => ({ currency, rate: rateOf(currency) })),
     totals,
     pricesAsOf: dates.length ? dates.sort()[0] : null,
+  };
+}
+
+/** The plan's inputs from the targets view and securities list, with the unsaved drafts applied. */
+export function planInputs(
+  view: TargetSettingsView,
+  securities: SecurityListItem[],
+  drafts: { assignments: Record<string, string | null>; inTargets: Record<string, boolean> },
+  today: string
+): PlanInputs {
+  const assignments: Record<string, string | null> = {};
+  for (const f of view.funds) {
+    assignments[f.securityId] = f.classId ? targetKey(f.classId, f.regionId) : null;
+  }
+  return {
+    baseCurrency: view.baseCurrency,
+    rates: view.rates,
+    accounts: view.accounts.map((a) => ({
+      id: a.id,
+      name: a.name,
+      inTargets: drafts.inTargets[a.id] ?? a.inTargets,
+    })),
+    holdings: view.holdings,
+    assignments: { ...assignments, ...drafts.assignments },
+    quotes: Object.fromEntries(
+      securities.map((s) => [
+        s.id,
+        {
+          securityId: s.id,
+          ticker: s.label,
+          name: s.name,
+          currency: s.currency,
+          price: s.latest?.price ?? null,
+          priceDate: s.latest?.date ?? null,
+        },
+      ])
+    ),
+    today,
   };
 }
