@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Add securities, and tilt in points</title>
-<meta name="claude:search" content="Design document for two changes to a personal finance app's investments settings: adding a security you do not own yet from the Securities list, and redefining a region tilt as percentage points of the stock allocation. It records decisions, approaches, worked numbers and testing.">
+<title>Add securities, tilt in points, targets vs now</title>
+<meta name="claude:search" content="Design document for three changes to a personal finance app's investment targets: adding a security you do not own yet, redefining a region tilt as percentage points of the stock allocation, and a targets-versus-current card with drift and rebalance trades that replaces an invest drawer. It records decisions, approaches, worked numbers and testing.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
@@ -115,7 +115,7 @@ table.md td:first-child { font-weight: 600; white-space: nowrap; }
 <body>
 <div class="layout">
   <aside class="side" aria-label="Sections">
-    <div class="brand">FinanceOS<span>Design · Add securities, tilt in points</span></div>
+    <div class="brand">FinanceOS<span>Design · Securities, tilt, targets vs now</span></div>
     <div class="overall"><span>Status</span><b>Mock approved</b><span>Next: your OK on this doc, then the plan</span></div>
     <nav class="toc" aria-label="Sections">
       <div class="toc-label">Overview</div>
@@ -128,6 +128,8 @@ table.md td:first-child { font-weight: 600; white-space: nowrap; }
       <a href="#remove"><span class="toc-n">2</span><span>Removing one</span></a>
       <a href="#tilt"><span class="toc-n">3</span><span>Tilt in points</span></a>
       <a href="#column"><span class="toc-n">4</span><span>Share of stocks column</span></a>
+      <a href="#drift"><span class="toc-n">5</span><span>Targets vs now card</span></a>
+      <a href="#drawer"><span class="toc-n">6</span><span>Retiring the Invest drawer</span></a>
       <div class="toc-label">Build</div>
       <a href="#builder"><span class="toc-n"></span><span>Left to the builder</span></a>
       <a href="#testing"><span class="toc-n"></span><span>Testing</span></a>
@@ -137,13 +139,13 @@ table.md td:first-child { font-weight: 600; white-space: nowrap; }
   </aside>
   <main>
     <header>
-      <div class="eyebrow"><span class="pill">Design</span><span>Written 2026-12-10</span><span>·</span><span>small change · one mock round · not started</span></div>
-      <h1>Add a security you don't own yet, and tilt regions in points</h1>
-      <p class="goal">You want to rebalance with a new index fund, but Investing Targets can only offer funds an account already holds or once traded, so the new fund can't be picked. Separately, a +15% US tilt barely moved the targets, because the tilt multiplies the market weight and then everything is scaled back to 100%. This adds an <b>+ Add security</b> flow to Settings → Securities, and redefines the tilt as percentage points of the Stocks split.</p>
+      <div class="eyebrow"><span class="pill">Design</span><span>Written 2026-12-10</span><span>·</span><span>three parts · two mocks approved · not started</span></div>
+      <h1>Add a security you don't own yet, tilt regions in points, and see targets vs now</h1>
+      <p class="goal">You want to rebalance with a new index fund, but Investing Targets can only offer funds an account already holds or once traded, so the new fund can't be picked. Separately, a +15% US tilt barely moved the targets, because the tilt multiplies the market weight and then everything is scaled back to 100%. This adds an <b>+ Add security</b> flow to Settings → Securities, and redefines the tilt as percentage points of the Stocks split. Third, the targets page shows only targets: your current allocation lives only inside the Invest drawer. The top card of Settings → Targets becomes <b>Your targets vs. now</b>, with how far each target has drifted and the trades to fix it, and the Invest drawer retires.</p>
       <div class="meta">
         <div><b>Where</b>Branch <code>feat/securities-add-and-tilt</code> off <code>main</code>. One PR against <code>main</code>.</div>
         <div><b>Builds on</b><code>SecurityListReader</code> (<code>src/lib/investments/security-list.ts</code>), <code>SecurityCatalog.findOrCreateMarket</code> (<code>src/lib/prices/securities.ts</code>), <code>finalTargets</code> (<code>src/lib/investments/targets/allocation.ts</code>), <code>SecuritiesTab</code>, <code>RegionsCard</code> in <code>targets-cards.tsx</code>.</div>
-        <div><b>Approved mock</b><code>~/Documents/FinanceOS-design-archive/design-mocks/securities-add.html</code> · <a href="https://claude.ai/artifact/7RsftAcawJnaTQK4WQGoZU">artifact</a></div>
+        <div><b>Approved mocks</b><code>design-mocks/securities-add.html</code> · <a href="https://claude.ai/artifact/7RsftAcawJnaTQK4WQGoZU">artifact</a><br><code>design-mocks/allocation-drift.html</code> · <a href="https://claude.ai/artifact/ALbLRBKxLTAfbHoN1XZu6L">artifact</a><br>(in <code>~/Documents/FinanceOS-design-archive/</code>)</div>
       </div>
     </header>
 
@@ -157,6 +159,11 @@ table.md td:first-child { font-weight: 600; white-space: nowrap; }
         <li class="decision"><div><div class="dec-name"><span class="dec-id">M4</span>Several tilted regions: untilted ones absorb the rest <a class="chip mine" href="#tilt">§3</a></div><div class="dec-text">Each tilted region gets its market share + its tilt. The untilted regions split what's left in proportion to their market weight. If <em>every</em> region is tilted, the tilts must add up to 0.</div></div></li>
         <li class="decision"><div><div class="dec-name"><span class="dec-id">M5</span>Impossible tilts are refused at Save <a class="chip mine" href="#tilt">§3</a></div><div class="dec-text">Any region below 0% or above 100% of Stocks (or tilts that don't net to 0 when all are tilted) shows an inline error on the card, and Save is refused with the same message from the API. This replaces today's "above −100%" rule.</div></div></li>
         <li class="decision"><div><div class="dec-name"><span class="dec-id">M6</span>Your saved +15 is kept and now means points <a class="chip mine" href="#tilt">§3</a></div><div class="dec-text">No data migration. After the change, US +15 reads 71.3% of stocks (57.0% overall) instead of 59.7%.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M7</span>One pure planner, used by the card <a class="chip mine" href="#drift">§5</a></div><div class="dec-text">The planner splits into a server loader for its inputs (holdings by account and fund, fund assignments, account ticks, prices, rates) and a pure, client-safe <code>planFrom(inputs, setup, amount, sells)</code>. The card fetches the inputs once and recomputes on every draft edit, so unsaved edits show at once. One code path, no second copy of the maths.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M8</span>"On target" means within ±5 points <a class="chip mine" href="#drift">§5</a></div><div class="dec-text">A fixed band for now, shown shaded on each drift bar. Beyond it the bar and number turn accent.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M9</span>Sell shares only when one fund is held <a class="chip mine" href="#drift">§5</a></div><div class="dec-text">A buy shows dollars and shares of the buy-with fund, as the drawer does. A sell shows dollars, plus shares when the target is held in a single fund (Amazon → AMZN). When it's spread over several funds (US: VOO, UPRO, VUN…) it shows dollars and "across VOO, UPRO…", with no pick of which to sell.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M10</span>The Invest button becomes a link <a class="chip mine" href="#drawer">§6</a></div><div class="dec-text">On the Investments page, "Invest" becomes "Rebalance", a link to Settings → Targets. Nothing is filled in; the amount box starts at $0.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M11</span>The drawer's notes come along <a class="chip mine" href="#drift">§5</a></div><div class="dec-text">"Left out" (excluded accounts, cash, balance-only, not counted), stale-price marks, "Pick a fund to buy", the not-ready states (no class targets / no country weights) and the FX rates used all move from the drawer into the card's footer and rows.</div></div></li>
       </ul></div>
     </section>
 
@@ -169,6 +176,9 @@ table.md td:first-child { font-weight: 600; white-space: nowrap; }
         <li class="decision"><div><div class="dec-name"><span class="dec-id">A4</span>Tilt stays per region</div><div class="dec-text">Same field and input as today; only its meaning changes.</div></div></li>
         <li class="decision"><div><div class="dec-name"><span class="dec-id">A5</span>One branch for both</div><div class="dec-text">Both changes go in one PR.</div></div></li>
         <li class="decision"><div><div class="dec-name"><span class="dec-id">A6</span>Add a "Share of stocks" column</div><div class="dec-text">Between Tilt and Overall on the region card, so the tilt's effect is visible directly (it was in the original spec but never built).</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A7</span>Drift and rebalance live in Settings → Targets</div><div class="dec-text">One card, "Your targets vs. now", replacing "Your targets": Target / Now / After bars, new-money box, switch, Copy trade list, and one table (target, now, off-by bar and points, trade, after). As in the approved mock.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A8</span>Buys only is the default</div><div class="dec-text">The switch starts on Buys only; Rebalance fully is one click away.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A9</span>The Invest drawer retires</div><div class="dec-text">It belongs in Investing Targets; the card replaces it.</div></div></li>
       </ul></div>
     </section>
 
@@ -179,16 +189,20 @@ table.md td:first-child { font-weight: 600; white-space: nowrap; }
           <li>Pick a fund you don't own yet as a target's "buy with"</li>
           <li>Undo an add you no longer want</li>
           <li>A tilt that moves the target by the amount you typed</li>
+          <li>See how far each target has drifted, and what to buy (or sell) to fix it</li>
         </ul></div>
         <div class="col"><h3>Non-goals</h3><ul>
           <li>Search inside the Targets pickers</li>
           <li>Adding cash or fixed-price securities from Settings (the holdings editor still does those)</li>
           <li>Tilting at the country level</li>
+          <li>Tax-aware or per-account trade placement; placing orders</li>
+          <li>A drift view on the Investments page</li>
         </ul></div>
         <div class="col"><h3>Anti-goals</h3><ul>
           <li>Abandoned searches or proxies cluttering the list</li>
           <li>Removing a security that holdings, trades or targets rely on</li>
           <li>Targets that don't add up to 100%</li>
+          <li>Two copies of the rebalance maths</li>
         </ul></div>
       </div>
     </section>
@@ -202,6 +216,9 @@ table.md td:first-child { font-weight: 600; white-space: nowrap; }
         <tr><td>List every security, no flag</td><td>No schema change, but shows abandoned searches and proxies</td><td>Rejected (M1)</td></tr>
         <tr><td>Tilt: multiply, then rescale (today)</td><td>Never breaks 100%; a +15% tilt moves US only +3.4 points of stocks</td><td>Replaced</td></tr>
         <tr><td>Tilt: percentage points</td><td>Moves exactly what you typed; needs limits so no region goes below 0%</td><td><strong>Chosen</strong> (A3)</td></tr>
+        <tr><td>Drift card in Settings only, drawer stays</td><td>Smallest change; drift and acting in two places</td><td>Rejected</td></tr>
+        <tr><td>Allocation card on the Investments page</td><td>Next to your money, but away from the targets it measures</td><td>Rejected</td></tr>
+        <tr><td>One card in Settings → Targets, drawer retires</td><td>Drift and trades are one table (full rebalance at $0 = distance to target); one home for targets</td><td><strong>Chosen</strong> (A7, A9)</td></tr>
       </table>
     </section>
 
@@ -254,12 +271,36 @@ table.md td:first-child { font-weight: 600; white-space: nowrap; }
       </ul></div>
     </section>
 
+    <section id="drift">
+      <h2>5 · Targets vs now card</h2>
+      <div class="card numbered"><ol class="numbered">
+        <li><div><b>Data.</b> <code>GET /api/investments/targets/plan</code> returns the planner's inputs, not a plan (M7). The page computes the plan with <code>planFrom</code> from the draft setup, draft fund assignments and draft account ticks. The current <code>TargetPlanner.plan()</code> becomes "load inputs, then <code>planFrom</code>" and keeps its tests as the check that both paths agree.</div></li>
+        <li><div><b>Header.</b> "Your targets vs. now", then "$296,230 in 10 counted accounts · prices as of Dec 9" (the oldest buy-with price, as the drawer does).</div></li>
+        <li><div><b>Bars.</b> Target, Now, After; segments coloured as in the cards below (<code>segmentColor</code> by final-target index), zero segments dropped.</div></li>
+        <li><div><b>Controls.</b> New money (dollars, starts at $0) · Buys only / Rebalance fully (starts on Buys only; A8) · Copy trade list (plain text, one trade a line, e.g. "Buy 151.8 VOO ($98,176)").</div></li>
+        <li><div><b>Table.</b> One row for every target above 0%, and for any 0% target that holds something (Crypto, Cash). Columns: dot + name (class beneath for regions) · Target · Now · Off by bar (±45-point scale, ±5 band) · points or "on target" · Trade (green Buy / red Sell, shares beneath; M9) · After.</div></li>
+        <li><div><b>Footer.</b> "Buys $x · Sells $y · New money $z", then Left out and the FX rates used (M11).</div></li>
+        <li><div><b>Not ready.</b> No class targets, or no country weights → the card says so in place of the table, as the drawer does today.</div></li>
+      </ol></div>
+    </section>
+
+    <section id="drawer">
+      <h2>6 · Retiring the Invest drawer</h2>
+      <div class="card"><ul>
+        <li>Delete <code>invest-drawer.tsx</code>, <code>invest-view.ts</code> and their unit tests; move anything still used (formatters, share rounding) next to the card.</li>
+        <li><code>src/app/(routes)/investments/page.tsx</code>: the Invest button becomes a "Rebalance" link to <code>/settings?tab=targets</code> (M10); drop the drawer state.</li>
+        <li>Rework <code>tests/integration/api/investment-target-plan.test.ts</code> to the inputs response.</li>
+      </ul></div>
+    </section>
+
     <section id="builder">
       <h2>Left to the builder</h2>
       <div class="card"><ul>
         <li>Exact response shape for the validation reason from <code>finalTargets</code> (e.g. a separate <code>validateTilts(setup)</code> returning <code>string | null</code>), as long as client and API share one function.</li>
         <li>Column width in <code>REGION_GRID</code> and the phone layout of the add panel.</li>
         <li>Updating the invest-by-target unit tests that encoded the old tilt maths.</li>
+        <li>The exact shape of the plan inputs, and where <code>planFrom</code> lives, as long as it is pure, client-safe and the only plan maths.</li>
+        <li>Phone layout of the targets-vs-now table (it scrolls sideways in the mock).</li>
       </ul></div>
     </section>
 
@@ -269,8 +310,10 @@ table.md td:first-child { font-weight: 600; white-space: nowrap; }
         <li><b>Unit</b> (<code>allocation.ts</code>): no tilt unchanged (45.0 / 22.6 / 12.4); one tilt (table above); two tilts; all tilted summing to 0 and not; a share pushed below 0 and above 100; no countries.</li>
         <li><b>Integration</b> (security list + routes): added unheld security listed with <code>added</code>; abandoned search still hidden; add on an existing hidden security sets the flag; remove clears it; remove refused while a region buys with it, and for a held security; flag survives a sync export/import.</li>
         <li><b>Integration</b> (target settings): save refused for an impossible tilt.</li>
+        <li><b>Unit</b> (<code>planFrom</code>): the existing planner cases, plus drafts (an unsaved fund assignment and an unticked account change Now), a single-fund sell gets shares, a multi-fund sell doesn't.</li>
+        <li><b>Component</b> (card): defaults to Buys only at $0 (no trades, drift shown); Rebalance fully at $0 trades equal distance to target; amount updates After; Copy text; not-ready states; left-out footer.</li>
         <li><b>Component:</b> add panel (search, In your list, add highlights the row, quote failure), trash button shown/disabled/confirm; region card shows Share of stocks and the inline tilt error.</li>
-        <li><b>In the browser</b> on a dev server on a spare port: add VXUS, pick it as buy-with for Developed ex-US, try to remove it (blocked), then unpick and remove; tilt shows 71.3%. Both themes. Remind Ben to rebuild the production server after merge.</li>
+        <li><b>In the browser</b> on a dev server on a spare port: add VXUS, pick it as buy-with for Developed ex-US, try to remove it (blocked), then unpick and remove; tilt shows 71.3%; the targets-vs-now card matches the old drawer for the same amount; the Investments page Rebalance link lands on the card. Both themes. Remind Ben to rebuild the production server after merge.</li>
       </ul></div>
     </section>
 
