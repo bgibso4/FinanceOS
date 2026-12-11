@@ -268,7 +268,9 @@ export class TargetSettingsService {
         break;
       case 'regions':
         await this.requireSecurities(change.items.map((r) => r.buySecurityId));
-        await this.requireValidTilts(change.items);
+        await this.requireValidTilts({
+          regions: change.items.map((r, i) => ({ ...r, id: r.id ?? `new-${i}` })),
+        });
         await this.prisma.$transaction((tx) =>
           this.saveList(tx.targetRegion as unknown as ListModel, change.items, 'region')
         );
@@ -301,17 +303,17 @@ export class TargetSettingsService {
     return this.read();
   }
 
-  /** The incoming regions (new ones get stand-in ids) against the saved classes and countries. */
-  private async requireValidTilts(items: Extract<TargetChange, { section: 'regions' }>['items']) {
-    const [classes, countries] = await Promise.all([
+  /**
+   * Refuses tilts that cannot be applied: the incoming section (new regions get stand-in ids) over
+   * the saved setup. A combined regions + countries edit checks each against the other's saved list.
+   */
+  private async requireValidTilts(incoming: Partial<Pick<TargetSetup, 'regions' | 'countries'>>) {
+    const [classes, regions, countries] = await Promise.all([
       this.prisma.targetClass.findMany({ orderBy: { sortOrder: 'asc' } }),
+      this.prisma.targetRegion.findMany({ orderBy: { sortOrder: 'asc' } }),
       this.prisma.targetCountry.findMany(),
     ]);
-    const problem = tiltProblem({
-      classes,
-      countries,
-      regions: items.map((r, i) => ({ ...r, id: r.id ?? `new-${i}` })),
-    });
+    const problem = tiltProblem({ classes, regions, countries, ...incoming });
     if (problem) throw new InvestmentInputError(problem);
   }
 
@@ -320,6 +322,7 @@ export class TargetSettingsService {
     if (items.some((c) => !regions.has(c.regionId))) {
       throw new InvestmentInputError('Unknown region');
     }
+    await this.requireValidTilts({ countries: items });
     await this.prisma.$transaction((tx) =>
       this.saveList(tx.targetCountry as unknown as ListModel, items, 'country')
     );

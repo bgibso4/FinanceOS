@@ -230,6 +230,22 @@ describe('TargetsTab', () => {
     );
   });
 
+  it('refuses to save anything while the tilts have a problem', async () => {
+    render(<TargetsTab />);
+    await ready();
+    const user = userEvent.setup();
+    await setPct(user, card('Asset classes').getByLabelText('Target for Fixed income'), '30');
+    await setPct(
+      user,
+      card('Stocks by region').getByLabelText('Tilt for Emerging (points)'),
+      '-20'
+    );
+    await user.click(saveButton()!);
+    expect(puts()).toEqual([]);
+    expect(screen.getAllByText('Tilts leave Emerging below 0% of Stocks')).toHaveLength(2);
+    expect(saveButton()).toBeTruthy();
+  });
+
   it('labels tilt in points', async () => {
     render(<TargetsTab />);
     await ready();

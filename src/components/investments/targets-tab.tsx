@@ -150,6 +150,7 @@ export function TargetsTab() {
     accounts: view.accounts.some((a) => isTicked(a.id) !== a.inTargets),
   };
   const changed = (Object.keys(SECTION_LABEL) as Section[]).filter((s) => dirty[s]);
+  const tiltError = tiltProblem(setup);
 
   const colorOf = (key: string) => segmentColor(final.findIndex((t) => t.key === key));
   const classColor = (classKey: string) =>
@@ -167,6 +168,11 @@ export function TargetsTab() {
   };
 
   const save = async () => {
+    // Tilts that cannot be applied would fail part-way through the save: send nothing.
+    if (tiltError) {
+      setError(tiltError);
+      return;
+    }
     setSaving(true);
     setError(null);
     /** Saved ids of rows that were new when Save was pressed, by their draft key. */
@@ -266,7 +272,7 @@ export function TargetsTab() {
             draft={regions}
             final={final}
             split={split}
-            tiltError={tiltProblem(setup)}
+            tiltError={tiltError}
           />
         </div>
         <div className="grid min-w-0 gap-4">
