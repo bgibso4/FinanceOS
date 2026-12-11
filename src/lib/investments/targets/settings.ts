@@ -8,6 +8,7 @@ import { roundCents } from '../money';
 import {
   finalTargets,
   targetTotals,
+  tiltProblem,
   type ClassInput,
   type FinalTarget,
   type RegionInput,
@@ -243,9 +244,7 @@ export class TargetSettingsService {
         break;
       case 'regions':
         await this.requireSecurities(change.items.map((r) => r.buySecurityId));
-        if (change.items.some((r) => r.tiltPct <= -100)) {
-          throw new InvestmentInputError('Tilt must be above −100%');
-        }
+        await this.requireValidTilts(change.items);
         await this.prisma.$transaction((tx) =>
           this.saveList(tx.targetRegion as unknown as ListModel, change.items, 'region')
         );
@@ -276,6 +275,20 @@ export class TargetSettingsService {
       }
     }
     return this.read();
+  }
+
+  /** The incoming regions (new ones get stand-in ids) against the saved classes and countries. */
+  private async requireValidTilts(items: Extract<TargetChange, { section: 'regions' }>['items']) {
+    const [classes, countries] = await Promise.all([
+      this.prisma.targetClass.findMany({ orderBy: { sortOrder: 'asc' } }),
+      this.prisma.targetCountry.findMany(),
+    ]);
+    const problem = tiltProblem({
+      classes,
+      countries,
+      regions: items.map((r, i) => ({ ...r, id: r.id ?? `new-${i}` })),
+    });
+    if (problem) throw new InvestmentInputError(problem);
   }
 
   private async saveCountries(items: Extract<TargetChange, { section: 'countries' }>['items']) {

@@ -45,13 +45,59 @@ export function targetTotals(setup: TargetSetup): { countryWeightPct: number; cl
   };
 }
 
+const regionWeight = (setup: TargetSetup, regionId: string) =>
+  sum(setup.countries.filter((c) => c.regionId === regionId).map((c) => c.weightPct));
+
+/**
+ * Each region's share of the split class. A tilted region takes its market share plus its tilt in
+ * points; untilted regions with market weight share what is left in proportion to market weight.
+ * Every share is 0 until some country has weight.
+ */
+function regionShares(setup: TargetSetup): Map<string, number> {
+  const weights = setup.regions.map((r) => regionWeight(setup, r.id));
+  const total = sum(weights);
+  const shares = new Map<string, number>();
+  if (total <= 0) {
+    setup.regions.forEach((r) => shares.set(r.id, 0));
+    return shares;
+  }
+  const tiltedShare = (r: RegionInput, i: number) => weights[i] / total + r.tiltPct / 100;
+  const tiltedSum = sum(
+    setup.regions.flatMap((r, i) => (r.tiltPct !== 0 ? [tiltedShare(r, i)] : []))
+  );
+  const freeBase = sum(
+    setup.regions.flatMap((r, i) => (r.tiltPct === 0 ? [weights[i] / total] : []))
+  );
+  setup.regions.forEach((r, i) => {
+    if (r.tiltPct !== 0) shares.set(r.id, tiltedShare(r, i));
+    else shares.set(r.id, freeBase > 0 ? (weights[i] / total) * ((1 - tiltedSum) / freeBase) : 0);
+  });
+  return shares;
+}
+
+/** Why the tilts cannot be applied, or null. Nothing to check until some country has weight. */
+export function tiltProblem(setup: TargetSetup): string | null {
+  if (!setup.regions.some((r) => regionWeight(setup, r.id) > 0)) return null;
+  const className = setup.classes.find((c) => c.splitByRegion)?.name ?? 'Stocks';
+  const shares = regionShares(setup);
+  for (const r of setup.regions) {
+    const share = shares.get(r.id) ?? 0;
+    if (share < -1e-9) return `Tilts leave ${r.name} below 0% of ${className}`;
+    if (share > 1 + 1e-9) return `Tilts push ${r.name} above 100% of ${className}`;
+  }
+  const tilts = sum(setup.regions.map((r) => r.tiltPct));
+  const hasFree = setup.regions.some((r) => r.tiltPct === 0 && regionWeight(setup, r.id) > 0);
+  if (!hasFree && Math.abs(tilts) > 1e-9) {
+    const signed = `${tilts > 0 ? '+' : ''}${tilts.toFixed(1)}`;
+    return `With no untilted region to make room, tilts must add up to 0 (they add up to ${signed})`;
+  }
+  return null;
+}
+
 /** Flat list of final targets (fractions of the portfolio), classes in order, regions inside their class. */
 export function finalTargets(setup: TargetSetup): FinalTarget[] {
   const { classPct } = targetTotals(setup);
-  const regionWeight = (regionId: string) =>
-    sum(setup.countries.filter((c) => c.regionId === regionId).map((c) => c.weightPct));
-  const tilted = (r: RegionInput) => regionWeight(r.id) * (1 + r.tiltPct / 100);
-  const tiltedTotal = sum(setup.regions.map(tilted));
+  const shares = regionShares(setup);
 
   return setup.classes.flatMap((cls): FinalTarget[] => {
     const classFraction = classPct > 0 ? cls.pct / classPct : 0;
@@ -71,7 +117,7 @@ export function finalTargets(setup: TargetSetup): FinalTarget[] {
       ];
     }
     return setup.regions.map((r) => {
-      const share = tiltedTotal > 0 ? tilted(r) / tiltedTotal : 0;
+      const share = shares.get(r.id) ?? 0;
       return {
         key: targetKey(cls.id, r.id),
         classId: cls.id,
@@ -79,7 +125,7 @@ export function finalTargets(setup: TargetSetup): FinalTarget[] {
         name: r.name,
         className: cls.name,
         buySecurityId: r.buySecurityId,
-        marketWeightPct: regionWeight(r.id),
+        marketWeightPct: regionWeight(setup, r.id),
         shareOfClass: share,
         target: classFraction * share,
       };

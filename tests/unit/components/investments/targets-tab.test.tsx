@@ -139,11 +139,11 @@ describe('TargetsTab', () => {
     render(<TargetsTab />);
     await ready();
     const user = userEvent.setup();
-    expect(card('Stocks by region').queryByText('48.6%')).toBeNull();
+    expect(card('Stocks by region').queryByText('61.0%')).toBeNull();
     const calls = vi.mocked(global.fetch).mock.calls.length;
     await setPct(user, card('Stocks by region').getByLabelText('Tilt for US'), '20');
-    expect(card('Stocks by region').getByText('48.6%')).toBeTruthy();
-    expect(card('Your targets').getByText('48.6%')).toBeTruthy();
+    expect(card('Stocks by region').getByText('61.0%')).toBeTruthy();
+    expect(card('Your targets').getByText('61.0%')).toBeTruthy();
     expect(vi.mocked(global.fetch).mock.calls.length).toBe(calls);
   });
 
@@ -281,9 +281,9 @@ describe('TargetsTab', () => {
     const user = userEvent.setup();
     const tilt = card('Stocks by region').getByLabelText('Tilt for US');
     await setPct(user, tilt, '+20');
-    expect(card('Stocks by region').getByText('48.6%')).toBeTruthy();
+    expect(card('Stocks by region').getByText('61.0%')).toBeTruthy();
     await user.type(tilt, 'abc');
-    expect(card('Stocks by region').getByText('48.6%')).toBeTruthy();
+    expect(card('Stocks by region').getByText('61.0%')).toBeTruthy();
   });
 
   it('sends a half-assigned fund as Not counted so it cannot block the save', async () => {

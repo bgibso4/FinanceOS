@@ -245,14 +245,20 @@ describe('investing targets API', () => {
       );
     });
 
-    it('rejects a tilt of -100', async () => {
+    it('refuses a region save whose tilts leave a region below 0%', async () => {
       const v = await view();
+      const em = v.regions.find((r: { name: string }) => r.name === 'Emerging')!;
       await expect400(
         await put({
           section: 'regions',
-          items: [{ id: v.regions[0].id, name: 'US', tiltPct: -100, buySecurityId: null }],
+          items: v.regions.map((r: { id: string; name: string }) => ({
+            id: r.id,
+            name: r.name,
+            tiltPct: r.id === em.id ? -20 : 0,
+            buySecurityId: null,
+          })),
         }),
-        'Tilt must be above −100%'
+        'Tilts leave Emerging below 0% of Stocks'
       );
     });
 
