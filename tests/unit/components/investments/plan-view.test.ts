@@ -5,12 +5,9 @@ import {
   leftOutText,
   parseAmount,
   rateNote,
-  rowTag,
   scaleNotes,
 } from '@/components/investments/plan-view';
 import type { PlanRow } from '@/lib/investments/targets/plan';
-
-const row = (className: string | null, name: string) => ({ className, name }) as PlanRow;
 
 describe('parseAmount', () => {
   it('strips $ and commas', () => {
@@ -22,13 +19,6 @@ describe('parseAmount', () => {
     expect(parseAmount('')).toBeNull();
     expect(parseAmount('-5')).toBeNull();
     expect(parseAmount('abc')).toBeNull();
-  });
-});
-
-describe('rowTag', () => {
-  it('joins class and region, or shows the class alone', () => {
-    expect(rowTag(row('Stocks', 'US'))).toBe('Stocks · US');
-    expect(rowTag(row(null, 'Fixed income'))).toBe('Fixed income');
   });
 });
 

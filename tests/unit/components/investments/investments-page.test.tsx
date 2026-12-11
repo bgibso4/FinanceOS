@@ -185,20 +185,13 @@ describe('InvestmentsPage', () => {
     expect(screen.queryByRole('heading', { name: /is priced$/ })).toBeNull();
   });
 
-  it('opens the invest drawer from the header', async () => {
+  it('Rebalance links to the targets card', async () => {
     render(<InvestmentsPage />);
     await screen.findByRole('heading', { name: 'All accounts' });
-    await userEvent.click(screen.getByRole('button', { name: 'Invest' }));
-    expect(await screen.findByRole('dialog', { name: 'Invest' })).toBeInTheDocument();
-  });
-
-  it('keeps the invest drawer outside the animated page wrapper', async () => {
-    // The fade-in animation leaves a transform on its element, and a transformed ancestor
-    // pins a `position: fixed` drawer to the page instead of the window edge.
-    render(<InvestmentsPage />);
-    await screen.findByRole('heading', { name: 'All accounts' });
-    await userEvent.click(screen.getByRole('button', { name: 'Invest' }));
-    const drawer = await screen.findByRole('dialog', { name: 'Invest' });
-    expect(drawer.closest('.animate-fade-in')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Rebalance' })).toHaveAttribute(
+      'href',
+      '/settings?tab=targets'
+    );
+    expect(screen.queryByRole('button', { name: 'Invest' })).toBeNull();
   });
 });

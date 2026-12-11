@@ -21,10 +21,6 @@ export function parseAmount(text: string): number | null {
   return /^(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : null;
 }
 
-/** "Stocks · US" for a row of a class split by region, else the class name. */
-export const rowTag = (row: PlanRow): string =>
-  row.className ? `${row.className} · ${row.name}` : row.name;
-
 const LEFT_OUT_TEXT: Record<LeftOutReason, string> = {
   account_excluded: 'Account left out',
   balance_only: 'Balance only, no funds to count',
