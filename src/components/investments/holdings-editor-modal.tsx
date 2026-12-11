@@ -1,14 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import type { HoldingKind, HoldingRow } from '@/lib/investments/holdings-view';
-import type { SymbolMatch } from '@/lib/prices/types';
 import { fmtDay, fmtMoney } from './format';
 import { FlagPill } from './pills';
 import { ERROR, HINT, errorText, sendJson } from './editor-kit';
+import { useSymbolSearch } from './use-symbol-search';
 import { Pricing } from '@/lib/investments/codes';
 
 type EditorRow = {
@@ -23,7 +23,6 @@ type EditorRow = {
 
 type AddedSecurity = { id: string; ticker: string | null; name: string; pricing: string };
 
-const SEARCH_DELAY_MS = 300;
 const CELL = 'border-t border-[var(--border)] py-1.5 pr-2';
 
 export function HoldingsEditorModal({
@@ -53,27 +52,10 @@ export function HoldingsEditorModal({
       }))
   );
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<SymbolMatch[]>([]);
+  const { results, error: searchError } = useSymbolSearch(query);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [adding, setAdding] = useState(false);
-
-  useEffect(() => {
-    const q = query.trim();
-    if (!q) {
-      setResults([]);
-      return;
-    }
-    const timer = setTimeout(() => {
-      sendJson<{ results: SymbolMatch[] }>(
-        `/api/investments/securities/search?q=${encodeURIComponent(q)}`,
-        'GET'
-      )
-        .then((data) => setResults(data.results))
-        .catch((err) => setError(errorText(err)));
-    }, SEARCH_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [query]);
 
   const rowsRef = useRef(rows);
   const addingRef = useRef(false);
@@ -111,7 +93,6 @@ export function HoldingsEditorModal({
         unpriced: security.pricing === Pricing.None,
       });
       setQuery('');
-      setResults([]);
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -265,7 +246,7 @@ export function HoldingsEditorModal({
         * Last known price. Units are what you hold today — edit them when you buy or sell; history
         keeps the old quantities.
       </p>
-      {error && <p className={ERROR}>{error}</p>}
+      {(error ?? searchError) && <p className={ERROR}>{error ?? searchError}</p>}
       <div className="mt-3.5 flex justify-end">
         <Button disabled={saving} type="button" onClick={save}>
           Save holdings

@@ -35,15 +35,21 @@ const isHundred = (total: number) => Math.abs(total - 100) <= 0.005;
 export const totalNote = (total: number, label = 'Total') =>
   isHundred(total) ? `${label} 100%` : `${label} ${total.toFixed(2)}% · scaled to 100%`;
 
+/** Right padding (px) that keeps the typed number clear of each unit shown inside the field. */
+const SUFFIX_ROOM = { '%': 22, pts: 30 } as const;
+
 /** A percentage field that keeps what is typed, and only reports values that parse. */
 export function PctInput({
   label,
   signed,
+  suffix = '%',
   value,
   onChange,
 }: {
   label: string;
   signed?: boolean;
+  /** Unit shown inside the field. */
+  suffix?: keyof typeof SUFFIX_ROOM;
   value: number;
   onChange: (n: number) => void;
 }) {
@@ -57,8 +63,9 @@ export function PctInput({
     <span className="relative block">
       <input
         aria-label={label}
-        className={cn(FIELD, MONO, 'pr-[22px] text-right')}
+        className={cn(FIELD, MONO, 'text-right')}
         inputMode="decimal"
+        style={{ paddingRight: SUFFIX_ROOM[suffix] }}
         value={text}
         onBlur={() => setText(shown(value))}
         onChange={(e) => {
@@ -71,7 +78,7 @@ export function PctInput({
         aria-hidden
         className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11.5px] text-[var(--text-muted)]"
       >
-        %
+        {suffix}
       </span>
     </span>
   );

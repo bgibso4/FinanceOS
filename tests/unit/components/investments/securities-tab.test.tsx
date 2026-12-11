@@ -45,6 +45,19 @@ const LIST: SecurityList = {
   ],
 };
 
+const SEARCH = [
+  { symbol: 'VXUS', name: 'Vanguard Total International', type: 'ETF', exchange: 'NASDAQ' },
+  { symbol: 'aaa', name: 'Triple A Fund', type: 'ETF', exchange: 'NYSE' },
+];
+const VXUS = makeSecurityItem({
+  id: 'sec-vxus',
+  label: 'VXUS',
+  name: 'Vanguard Total International',
+  priceSymbol: 'VXUS',
+  heldIn: 0,
+  added: true,
+});
+let postResponse: () => Response;
 let list: SecurityList;
 let listStatus: number;
 const scrollIntoView = Element.prototype.scrollIntoView;
@@ -52,10 +65,21 @@ const scrollIntoView = Element.prototype.scrollIntoView;
 beforeEach(() => {
   list = LIST;
   listStatus = 200;
+  postResponse = () => {
+    list = { ...LIST, securities: [...LIST.securities, VXUS] };
+    return { ok: true, status: 201, json: async () => ({ security: VXUS }) } as Response;
+  };
   global.fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     const key = `${init?.method ?? 'GET'} ${String(url)}`;
     if (key === 'GET /api/investments/securities') {
       return { ok: listStatus < 400, status: listStatus, json: async () => list } as Response;
+    }
+    if (key.startsWith('GET /api/investments/securities/search')) {
+      return { ok: true, status: 200, json: async () => ({ results: SEARCH }) } as Response;
+    }
+    if (key === 'POST /api/investments/securities') return postResponse();
+    if (key.startsWith('DELETE /api/investments/securities/')) {
+      return { ok: true, status: 200, json: async () => ({ success: true }) } as Response;
     }
     if (key.startsWith('PATCH /api/investments/securities/')) {
       return { ok: true, status: 200, json: async () => ({ security: {} }) } as Response;
@@ -138,10 +162,115 @@ describe('SecuritiesTab', () => {
     render(<SecuritiesTab focusId={null} />);
     expect(
       await screen.findByText(
-        'No securities yet. They appear once an investment account has holdings or trades.'
+        'No securities yet. Add one, or they appear once an investment account has holdings or trades.'
       )
     ).toBeInTheDocument();
     expect(screen.queryByPlaceholderText('Search ticker or name')).toBeNull();
+  });
+
+  it('shows the add button even with no securities', async () => {
+    list = { securities: [], symbolHint: 'Use test symbols.' };
+    render(<SecuritiesTab focusId={null} />);
+    expect(await screen.findByRole('button', { name: '+ Add security' })).toBeInTheDocument();
+  });
+
+  const openPanel = async () => {
+    await ready();
+    await userEvent.click(screen.getByRole('button', { name: '+ Add security' }));
+    await userEvent.type(screen.getByPlaceholderText('Ticker or fund name, e.g. VXUS'), 'VXUS');
+  };
+
+  it('adds a security from the panel and highlights it', async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    const synced = vi.fn();
+    window.addEventListener('financeos-sync-trigger', synced);
+    render(<SecuritiesTab focusId={null} />);
+    await openPanel();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add VXUS' }));
+    const added = await screen.findByRole('listitem', { name: 'VXUS' });
+    expect(added).toHaveAttribute('aria-current', 'true');
+    expect(within(added).getByText('Added')).toBeInTheDocument();
+    expect(within(added).getByText('Not held')).toBeInTheDocument();
+    expect(scrolled.mock.contexts).toContain(added);
+    const post = vi.mocked(global.fetch).mock.calls.find(([, i]) => i?.method === 'POST');
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ symbol: 'VXUS', add: true });
+    expect(screen.queryByPlaceholderText('Ticker or fund name, e.g. VXUS')).toBeNull();
+    await waitFor(() => expect(synced).toHaveBeenCalled());
+    window.removeEventListener('financeos-sync-trigger', synced);
+  });
+
+  it('marks results already in your list', async () => {
+    render(<SecuritiesTab focusId={null} />);
+    await openPanel();
+    const listed = await screen.findByRole('button', { name: /aaa.*In your list/ });
+    await userEvent.click(listed);
+    await waitFor(() => expect(row('AAA')).toHaveAttribute('aria-current', 'true'));
+    expect(screen.queryByPlaceholderText('Ticker or fund name, e.g. VXUS')).toBeNull();
+    expect(urls().some((u) => u.startsWith('POST'))).toBe(false);
+  });
+
+  it('shows a failed add inline', async () => {
+    postResponse = () =>
+      ({
+        ok: false,
+        status: 400,
+        json: async () => ({ error: 'Couldn’t find a price for XYZ' }),
+      }) as Response;
+    render(<SecuritiesTab focusId={null} />);
+    await openPanel();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add VXUS' }));
+    expect(await screen.findByText('Couldn’t find a price for XYZ')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Ticker or fund name, e.g. VXUS')).toBeInTheDocument();
+  });
+
+  describe('removing', () => {
+    beforeEach(() => {
+      list = { ...LIST, securities: [...LIST.securities, VXUS] };
+    });
+
+    it('removes an added security after confirming', async () => {
+      render(<SecuritiesTab focusId={null} />);
+      await ready();
+      await userEvent.click(screen.getByRole('button', { name: 'Remove VXUS' }));
+      expect(
+        screen.getByText('Remove VXUS from your securities? Nothing holds it.')
+      ).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Keep' }));
+      expect(screen.queryByText(/Nothing holds it/)).toBeNull();
+      expect(urls().some((u) => u.startsWith('DELETE'))).toBe(false);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Remove VXUS' }));
+      list = LIST;
+      const synced = vi.fn();
+      window.addEventListener('financeos-sync-trigger', synced);
+      await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+      await waitFor(() => expect(synced).toHaveBeenCalledTimes(1));
+      window.removeEventListener('financeos-sync-trigger', synced);
+      await waitFor(() => expect(screen.queryByRole('listitem', { name: 'VXUS' })).toBeNull());
+      expect(urls()).toContain('DELETE /api/investments/securities/sec-vxus');
+    });
+
+    it('disables remove while a target buys with it', async () => {
+      list = {
+        ...LIST,
+        securities: [
+          ...LIST.securities,
+          { ...VXUS, removeBlockedBy: 'Used in Targets: remove it there first' },
+        ],
+      };
+      render(<SecuritiesTab focusId={null} />);
+      await ready();
+      const remove = screen.getByRole('button', { name: 'Remove VXUS' });
+      expect(remove).toBeDisabled();
+      expect(remove).toHaveAttribute('title', 'Used in Targets: remove it there first');
+    });
+
+    it('no trash on securities you did not add', async () => {
+      render(<SecuritiesTab focusId={null} />);
+      await ready();
+      expect(within(row('AAA')).queryByRole('button', { name: /^Remove/ })).toBeNull();
+    });
   });
 
   it('highlights and scrolls to the deep-linked security until the next click', async () => {

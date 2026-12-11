@@ -8,11 +8,13 @@ import { roundCents } from '../money';
 import {
   finalTargets,
   targetTotals,
+  tiltProblem,
   type ClassInput,
   type FinalTarget,
   type RegionInput,
   type TargetSetup,
 } from './allocation';
+import type { PlanHolding } from './plan';
 import { loadCurrentHoldings } from './load-holdings';
 import { DEFAULT_CLASSES, DEFAULT_COUNTRIES, DEFAULT_REGIONS } from './defaults';
 
@@ -50,6 +52,10 @@ export type TargetSettingsView = {
     inTargets: boolean;
     valueBase: number;
   }[];
+  /** Every current holding in every account, for the browser's plan. */
+  holdings: PlanHolding[];
+  /** One unit of each currency in base, for every currency of the holdings, accounts and securities. */
+  rates: Record<string, number>;
 };
 
 export type TargetChange =
@@ -153,12 +159,13 @@ export class TargetSettingsService {
   async read(): Promise<TargetSettingsView> {
     const setup = await this.setup();
     const today = utcDay(this.clock.now());
-    const [{ accounts, baseCurrency, rows }, securities] = await Promise.all([
+    const [{ accounts, baseCurrency, rates, rows }, securities, currencies] = await Promise.all([
       loadCurrentHoldings(this.prisma, this.holdings, today),
       this.prisma.security.findMany({
         where: { OR: [{ targetClassId: { not: null } }, { targetRegionId: { not: null } }] },
         select: { id: true, targetClassId: true, targetRegionId: true },
       }),
+      this.prisma.security.findMany({ select: { currency: true }, distinct: ['currency'] }),
     ]);
     const assigned = new Map(securities.map((s) => [s.id, s]));
     const balanceOnly = new Set(rows.filter((r) => r.kind === 'account').map((r) => r.accountId));
@@ -188,6 +195,24 @@ export class TargetSettingsService {
       final: finalTargets(setup),
       totals: targetTotals(setup),
       funds,
+      holdings: rows.map(({ accountId, securityId, kind, label, currency, valueBase }) => ({
+        accountId,
+        securityId,
+        kind,
+        label,
+        currency,
+        valueBase,
+      })),
+      rates: Object.fromEntries(
+        [
+          ...new Set([
+            baseCurrency,
+            ...rows.map((r) => r.currency),
+            ...accounts.map((a) => a.currency),
+            ...currencies.map((c) => c.currency),
+          ]),
+        ].map((c) => [c, c === baseCurrency ? 1 : rates.rate(c, baseCurrency)])
+      ),
       accounts: accounts.map((a) => ({
         id: a.id,
         name: a.name,
@@ -243,9 +268,9 @@ export class TargetSettingsService {
         break;
       case 'regions':
         await this.requireSecurities(change.items.map((r) => r.buySecurityId));
-        if (change.items.some((r) => r.tiltPct <= -100)) {
-          throw new InvestmentInputError('Tilt must be above −100%');
-        }
+        await this.requireValidTilts({
+          regions: change.items.map((r, i) => ({ ...r, id: r.id ?? `new-${i}` })),
+        });
         await this.prisma.$transaction((tx) =>
           this.saveList(tx.targetRegion as unknown as ListModel, change.items, 'region')
         );
@@ -278,11 +303,26 @@ export class TargetSettingsService {
     return this.read();
   }
 
+  /**
+   * Refuses tilts that cannot be applied: the incoming section (new regions get stand-in ids) over
+   * the saved setup. A combined regions + countries edit checks each against the other's saved list.
+   */
+  private async requireValidTilts(incoming: Partial<Pick<TargetSetup, 'regions' | 'countries'>>) {
+    const [classes, regions, countries] = await Promise.all([
+      this.prisma.targetClass.findMany({ orderBy: { sortOrder: 'asc' } }),
+      this.prisma.targetRegion.findMany({ orderBy: { sortOrder: 'asc' } }),
+      this.prisma.targetCountry.findMany(),
+    ]);
+    const problem = tiltProblem({ classes, regions, countries, ...incoming });
+    if (problem) throw new InvestmentInputError(problem);
+  }
+
   private async saveCountries(items: Extract<TargetChange, { section: 'countries' }>['items']) {
     const regions = new Set((await this.prisma.targetRegion.findMany()).map((r) => r.id));
     if (items.some((c) => !regions.has(c.regionId))) {
       throw new InvestmentInputError('Unknown region');
     }
+    await this.requireValidTilts({ countries: items });
     await this.prisma.$transaction((tx) =>
       this.saveList(tx.targetCountry as unknown as ListModel, items, 'country')
     );

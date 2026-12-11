@@ -160,6 +160,7 @@ describe('cloud sync — investment data', () => {
     for (const s of old.data.securities) {
       delete s.proxySecurityId;
       delete s.pricesFetchedFrom;
+      delete s.userAdded;
     }
     old.metadata.checksum = await generateChecksum(old.data as never);
     await resetTestDb();
@@ -167,6 +168,19 @@ describe('cloud sync — investment data', () => {
     expect(await prisma.security.findFirstOrThrow()).toMatchObject({
       proxySecurityId: null,
       pricesFetchedFrom: null,
+      userAdded: false,
+    });
+  });
+
+  it('round-trips userAdded', async () => {
+    const sec = await prisma.security.create({
+      data: { name: 'Added', type: 'etf', pricing: Pricing.Market, userAdded: true },
+    });
+    const payload = await exportDatabase();
+    await resetTestDb();
+    await importDatabase(payload);
+    expect(await prisma.security.findUniqueOrThrow({ where: { id: sec.id } })).toMatchObject({
+      userAdded: true,
     });
   });
 

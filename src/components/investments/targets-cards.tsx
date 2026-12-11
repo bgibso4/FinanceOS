@@ -29,8 +29,9 @@ export type CountryItem = Items<'countries'>[number];
 const SCROLL = 'overflow-x-auto';
 const CLASS_GRID =
   'grid min-w-[380px] grid-cols-[minmax(110px,1fr)_76px_minmax(120px,150px)_28px] items-center gap-x-3';
+// Fits the ~514px a card gets in the two-column layout at 1280px; narrower than that it scrolls.
 const REGION_GRID =
-  'grid min-w-[540px] grid-cols-[16px_minmax(150px,1fr)_62px_72px_58px_minmax(84px,104px)_28px] items-center gap-x-3';
+  'grid min-w-[496px] grid-cols-[12px_minmax(128px,1fr)_48px_64px_56px_50px_68px_28px] items-center gap-x-1.5';
 const ROW = 'min-h-9 py-[3px]';
 
 export function ClassesCard({
@@ -109,6 +110,7 @@ export function RegionsCard({
   draft,
   final,
   split,
+  tiltError,
 }: {
   buyOptions: BuyOption[];
   /** The colour of a region's target, by the region row's key. */
@@ -119,6 +121,8 @@ export function RegionsCard({
   /** The live targets, with draft row keys standing in for ids. */
   final: FinalTarget[];
   split: { name: string; pct: number } | undefined;
+  /** Why the tilts cannot be applied, or null. */
+  tiltError: string | null;
 }) {
   // By position, so a new region stays open when saving swaps its draft key for an id.
   const [open, setOpen] = useState<Set<number>>(new Set());
@@ -133,7 +137,7 @@ export function RegionsCard({
     <CardShell
       collapseKey="regions"
       pill={<TotalPill quiet label="Countries" total={countryTotal} />}
-      subtitle={`Splits the ${name} ${split?.pct ?? 0}%. A region’s market weight is the sum of its countries; tilt raises or lowers it.`}
+      subtitle={`Splits the ${name} ${split?.pct ?? 0}%. A region’s market weight is the sum of its countries; tilt adds or removes percentage points, and untilted regions make room.`}
       title={`${name} by region`}
     >
       <div className={SCROLL}>
@@ -142,6 +146,7 @@ export function RegionsCard({
           <div className={TH}>Region</div>
           <div className={`${TH} text-right`}>Market</div>
           <div className={`${TH} text-right`}>Tilt</div>
+          <div className={`${TH} text-right`}>Share of stocks</div>
           <div className={`${TH} text-right`}>Overall</div>
           <div className={TH}>Buy with</div>
           <div />
@@ -175,10 +180,14 @@ export function RegionsCard({
                 </div>
                 <PctInput
                   signed
-                  label={`Tilt for ${r.name}`}
+                  label={`Tilt for ${r.name} (points)`}
+                  suffix="pts"
                   value={r.tiltPct}
                   onChange={(tiltPct) => draft.patch(r.key, { tiltPct })}
                 />
+                <div className={`${MONO} text-right text-[var(--text-secondary)]`}>
+                  {target?.shareOfClass != null ? fraction(target.shareOfClass) : '—'}
+                </div>
                 <div className={`${MONO} text-right font-medium text-[var(--text-primary)]`}>
                   {target ? fraction(target.target) : '—'}
                 </div>
@@ -231,6 +240,11 @@ export function RegionsCard({
           );
         })}
       </div>
+      {tiltError && (
+        <p className="mt-2 text-[12px] text-[var(--accent)]" role="alert">
+          {tiltError}
+        </p>
+      )}
       <AddRow
         label="+ Add region"
         onClick={() => draft.add({ name: 'New region', tiltPct: 0, buySecurityId: null })}

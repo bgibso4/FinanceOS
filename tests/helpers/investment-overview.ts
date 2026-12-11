@@ -89,6 +89,8 @@ export function makeSecurityItem(over: Partial<SecurityListItem> = {}): Security
     latest: { price: 110, date: '2026-10-08' },
     hasInstitutionPrice: false,
     heldIn: 1,
+    added: false,
+    removeBlockedBy: null,
     ...over,
   };
 }

@@ -5,7 +5,7 @@ import { investmentErrorResponse } from '../_lib/http';
 import { parseJsonBody } from '@/lib/http';
 
 const bodySchema = z.union([
-  z.object({ symbol: z.string().trim().min(1).max(20) }),
+  z.object({ symbol: z.string().trim().min(1).max(20), add: z.boolean().optional() }),
   z.object({ cash: z.string().trim().length(3) }),
 ]);
 
@@ -28,7 +28,10 @@ export async function POST(request: NextRequest) {
     if ('cash' in body.data) {
       return NextResponse.json({ security: await catalog.findOrCreateCash(body.data.cash) });
     }
-    const { security, created } = await catalog.findOrCreateMarket(body.data.symbol);
+    const { symbol, add } = body.data;
+    const { security, created } = add
+      ? await catalog.addToList(symbol)
+      : await catalog.findOrCreateMarket(symbol);
     return NextResponse.json({ security }, { status: created ? 201 : 200 });
   } catch (error) {
     return investmentErrorResponse(error, 'Failed to add security');

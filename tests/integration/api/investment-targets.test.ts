@@ -245,14 +245,51 @@ describe('investing targets API', () => {
       );
     });
 
-    it('rejects a tilt of -100', async () => {
+    it('refuses a region save whose tilts leave a region below 0%', async () => {
       const v = await view();
+      const em = v.regions.find((r: { name: string }) => r.name === 'Emerging')!;
       await expect400(
         await put({
           section: 'regions',
-          items: [{ id: v.regions[0].id, name: 'US', tiltPct: -100, buySecurityId: null }],
+          items: v.regions.map((r: { id: string; name: string }) => ({
+            id: r.id,
+            name: r.name,
+            tiltPct: r.id === em.id ? -20 : 0,
+            buySecurityId: null,
+          })),
         }),
-        'Tilt must be above −100%'
+        'Tilts leave Emerging below 0% of Stocks'
+      );
+    });
+
+    it('refuses a country save that leaves a saved tilt below 0%', async () => {
+      const v = await view();
+      const em = v.regions.find((r: { name: string }) => r.name === 'Emerging')!;
+      const tilted = await put({
+        section: 'regions',
+        items: v.regions.map((r: { id: string; name: string }) => ({
+          id: r.id,
+          name: r.name,
+          tiltPct: r.id === em.id ? -10 : 0,
+          buySecurityId: null,
+        })),
+      });
+      expect(tilted.status).toBe(200);
+      await expect400(
+        await put({
+          section: 'countries',
+          items: v.countries.map(
+            (c: { id: string; name: string; weightPct: number; regionId: string }) => ({
+              ...c,
+              weightPct: c.regionId === em.id ? 1 : c.weightPct,
+            })
+          ),
+        }),
+        'Tilts leave Emerging below 0% of Stocks'
+      );
+      const after = await view();
+      expect(after.countries.filter((c: { regionId: string }) => c.regionId === em.id)).toEqual(
+        v.countries.filter((c: { regionId: string }) => c.regionId === em.id)
       );
     });
 

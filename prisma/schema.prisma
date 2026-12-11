@@ -415,6 +415,7 @@ model Security {
   targetRegion        TargetRegion?           @relation("TargetRegionFunds", fields: [targetRegionId], references: [id], onDelete: SetNull)
   targetClassBuys     TargetClass[]           @relation("TargetClassBuy")
   targetRegionBuys    TargetRegion[]          @relation("TargetRegionBuy")
+  userAdded           Boolean                 @default(false) // listed in Settings → Securities though nothing holds it
   createdAt           DateTime                @default(now())
   updatedAt           DateTime                @updatedAt
   prices              SecurityPrice[]

@@ -3,84 +3,13 @@
 import { fmtMoney } from '@/lib/currency';
 import type { FinalTarget } from '@/lib/investments/targets/allocation';
 import type { TargetSettingsView } from '@/lib/investments/targets/settings';
-import {
-  CardShell,
-  Dot,
-  FieldSelect,
-  HINT_TEXT,
-  MONO,
-  Pill,
-  TH,
-  fraction,
-  type BuyOption,
-} from './targets-kit';
+import { CardShell, FieldSelect, MONO, Pill, TH } from './targets-kit';
 
 type Account = TargetSettingsView['accounts'][number];
 type Fund = TargetSettingsView['funds'][number];
 
 /** An account counts when it is ticked and has holdings behind its balance. */
 const counts = (a: Account, ticked: boolean) => ticked && !a.balanceOnly;
-
-/** The resulting split across every target, live as the drafts change. */
-export function SummaryCard({
-  accounts,
-  buyOptions,
-  colorOf,
-  currency,
-  final,
-  isTicked,
-}: {
-  accounts: Account[];
-  buyOptions: BuyOption[];
-  colorOf: (targetKey: string) => string;
-  currency: string;
-  final: FinalTarget[];
-  isTicked: (accountId: string) => boolean;
-}) {
-  const live = final.filter((t) => t.target > 0);
-  const counted = accounts.filter((a) => counts(a, isTicked(a.id)));
-  const buyLabel = (id: string | null) => buyOptions.find((o) => o.id === id)?.label;
-  return (
-    <CardShell
-      pill={
-        <span className={HINT_TEXT}>
-          {fmtMoney(
-            counted.reduce((s, a) => s + a.valueBase, 0),
-            { currency }
-          )}{' '}
-          in {counted.length} counted {counted.length === 1 ? 'account' : 'accounts'}
-        </span>
-      }
-      title="Your targets"
-    >
-      <div
-        aria-label="Target allocation"
-        className="mt-3 flex h-2.5 gap-0.5 overflow-hidden rounded-[5px] bg-[var(--border)]"
-        role="img"
-      >
-        {live.map((t) => (
-          <i key={t.key} style={{ flex: `${t.target} 0 0`, background: colorOf(t.key) }} />
-        ))}
-      </div>
-      <ul className="mt-3.5 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-x-[18px] gap-y-2.5">
-        {live.map((t) => (
-          <li key={t.key} className="grid grid-cols-[8px_minmax(0,1fr)] items-baseline gap-x-2">
-            <Dot color={colorOf(t.key)} />
-            <b className="truncate text-[12.5px] font-medium text-[var(--text-primary)]">
-              {t.name}
-            </b>
-            <span className="col-start-2 text-[11.5px] text-[var(--text-muted)]">
-              <span className={`${MONO} mr-1.5 text-[13px] text-[var(--text-primary)]`}>
-                {fraction(t.target)}
-              </span>
-              {buyLabel(t.buySecurityId) ? `buy ${buyLabel(t.buySecurityId)}` : 'no fund picked'}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </CardShell>
-  );
-}
 
 export function AccountsCard({
   accounts,

@@ -1,11 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { triggerSync } from '@/lib/cloud-sync';
 import { Pricing } from '@/lib/investments/codes';
 import type { SecurityList, SecurityListItem } from '@/lib/investments/security-list';
+import { AddSecurityPanel } from './add-security-panel';
+import { errorText, sendJson } from './editor-kit';
 import { PriceWindow } from './price-window';
 import {
   SECURITY_FILTERS,
@@ -19,7 +22,7 @@ import {
 } from './securities-view';
 
 const GRID =
-  'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_36px] items-center gap-3.5 md:grid-cols-[minmax(0,1.6fr)_90px_90px_minmax(0,1.5fr)_110px_36px]';
+  'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_68px] items-center gap-3.5 md:grid-cols-[minmax(0,1.6fr)_90px_90px_minmax(0,1.5fr)_110px_68px]';
 const WIDE = 'hidden md:block';
 const FOCUS_RING =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]';
@@ -47,16 +50,46 @@ function PencilIcon() {
   );
 }
 
+function TrashIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      fill="none"
+      height="14"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.4"
+      viewBox="0 0 16 16"
+      width="14"
+    >
+      <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.5 7v4M9.5 7v4" />
+    </svg>
+  );
+}
+
 function SecurityRow({
   security: s,
   highlighted,
   rowRef,
+  confirming,
+  removing,
+  removeError,
   onEdit,
+  onAskRemove,
+  onKeep,
+  onRemove,
 }: {
   security: SecurityListItem;
   highlighted: boolean;
   rowRef?: Ref<HTMLLIElement>;
+  confirming: boolean;
+  removing: boolean;
+  removeError: string | null;
   onEdit: () => void;
+  onAskRemove: () => void;
+  onKeep: () => void;
+  onRemove: () => void;
 }) {
   const source = priceSourceView(s);
   const latest = latestView(s);
@@ -72,7 +105,14 @@ function SecurityRow({
       }`}
     >
       <div className="min-w-0">
-        <div className="truncate font-mono text-[13px] text-[var(--text-primary)]">{s.label}</div>
+        <div className="truncate font-mono text-[13px] text-[var(--text-primary)]">
+          {s.label}
+          {s.added && (
+            <span className="ml-1.5 rounded-full border border-[color-mix(in_srgb,var(--accent)_40%,transparent)] px-1.5 align-[1px] font-sans text-[10px] uppercase tracking-[0.06em] text-[var(--accent)]">
+              Added
+            </span>
+          )}
+        </div>
         {name && <div className="truncate text-[11.5px] text-[var(--text-muted)]">{name}</div>}
       </div>
       <span className={`${WIDE} text-xs text-[var(--text-secondary)]`}>{typeLabel(s.type)}</span>
@@ -93,7 +133,7 @@ function SecurityRow({
           <div className="text-[10.5px] text-[var(--text-muted)]">{latest.date}</div>
         )}
       </div>
-      <div className="text-right">
+      <div className="flex justify-end gap-0.5">
         {s.pricing !== Pricing.Fixed && (
           <button
             aria-label={action}
@@ -105,7 +145,44 @@ function SecurityRow({
             <PencilIcon />
           </button>
         )}
+        {s.added && (
+          <button
+            aria-label={`Remove ${s.label}`}
+            className={`${ICON_BUTTON} disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:border-transparent disabled:hover:bg-transparent`}
+            disabled={s.removeBlockedBy != null}
+            title={s.removeBlockedBy ?? `Remove ${s.label}`}
+            type="button"
+            onClick={onAskRemove}
+          >
+            <TrashIcon />
+          </button>
+        )}
       </div>
+      {confirming && (
+        <div className="col-span-full mt-2 flex flex-wrap items-center gap-2.5 rounded-lg bg-[var(--bg-elevated)] px-3 py-2.5 text-[12.5px] text-[var(--text-secondary)]">
+          <span className="flex-1">
+            Remove {s.label} from your securities? Nothing holds it.
+            {removeError && <span className="ml-2 text-[var(--red)]">{removeError}</span>}
+          </span>
+          <Button
+            className="h-7 px-2.5 py-0 text-xs"
+            type="button"
+            variant="outline"
+            onClick={onKeep}
+          >
+            Keep
+          </Button>
+          <Button
+            className="h-7 px-2.5 py-0 text-xs"
+            disabled={removing}
+            type="button"
+            variant="destructive"
+            onClick={onRemove}
+          >
+            Remove
+          </Button>
+        </div>
+      )}
     </li>
   );
 }
@@ -118,6 +195,10 @@ export function SecuritiesTab({ focusId }: { focusId: string | null }) {
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<SecurityListItem | null>(null);
   const [highlighted, setHighlighted] = useState(focusId);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const focusRow = useRef<HTMLLIElement>(null);
 
   const latestLoad = useRef(0);
@@ -147,7 +228,7 @@ export function SecuritiesTab({ focusId }: { focusId: string | null }) {
   // A deep-linked row is brought into view once the list arrives.
   useEffect(() => {
     if (list) focusRow.current?.scrollIntoView?.({ block: 'center' });
-  }, [list]);
+  }, [list, highlighted]);
 
   // The highlight lasts until the next click anywhere.
   useEffect(() => {
@@ -159,6 +240,41 @@ export function SecuritiesTab({ focusId }: { focusId: string | null }) {
 
   const saved = async () => {
     setEditing(null);
+    triggerSync();
+    await load();
+  };
+
+  // Bring a row into view: close the panel, show every security, and highlight it.
+  const show = async (id: string) => {
+    setPanelOpen(false);
+    setQuery('');
+    setFilter('all');
+    await load();
+    setHighlighted(id);
+  };
+
+  const added = async (id: string) => {
+    triggerSync();
+    await show(id);
+  };
+
+  const askRemove = (id: string | null) => {
+    setConfirming(id);
+    setRemoveError(null);
+  };
+
+  const remove = async (id: string) => {
+    if (removing) return;
+    setRemoving(true);
+    try {
+      await sendJson(`/api/investments/securities/${id}`, 'DELETE');
+    } catch (err) {
+      setRemoveError(errorText(err));
+      setRemoving(false);
+      return;
+    }
+    setRemoving(false);
+    setConfirming(null);
     triggerSync();
     await load();
   };
@@ -203,38 +319,59 @@ export function SecuritiesTab({ focusId }: { focusId: string | null }) {
           </button>
         </p>
       )}
-      {all.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="inline-flex gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-0.5">
-            {SECURITY_FILTERS.map((f) => (
-              <button
-                key={f.id}
-                aria-pressed={f.id === filter}
-                className={`rounded-md px-2.5 py-[3px] text-[11.5px] font-medium ${FOCUS_RING} ${
-                  f.id === filter
-                    ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
-                    : 'text-[var(--text-muted)]'
-                }`}
-                type="button"
-                onClick={() => setFilter(f.id)}
-              >
-                {`${f.label} · ${all.filter(f.keeps).length}`}
-              </button>
-            ))}
-          </div>
-          <Input
-            aria-label="Search securities"
-            className="h-9 max-w-[260px]"
-            placeholder="Search ticker or name"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
+      <div className="flex flex-wrap items-center gap-3">
+        {all.length > 0 && (
+          <>
+            <div className="inline-flex gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-0.5">
+              {SECURITY_FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  aria-pressed={f.id === filter}
+                  className={`rounded-md px-2.5 py-[3px] text-[11.5px] font-medium ${FOCUS_RING} ${
+                    f.id === filter
+                      ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                      : 'text-[var(--text-muted)]'
+                  }`}
+                  type="button"
+                  onClick={() => setFilter(f.id)}
+                >
+                  {`${f.label} · ${all.filter(f.keeps).length}`}
+                </button>
+              ))}
+            </div>
+            <Input
+              aria-label="Search securities"
+              className="h-9 max-w-[260px]"
+              placeholder="Search ticker or name"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </>
+        )}
+        {!panelOpen && (
+          <Button
+            className="ml-auto h-9"
+            type="button"
+            variant="outline"
+            onClick={() => setPanelOpen(true)}
+          >
+            + Add security
+          </Button>
+        )}
+      </div>
+      {panelOpen && (
+        <AddSecurityPanel
+          listed={all}
+          onAdded={added}
+          onClose={() => setPanelOpen(false)}
+          onShow={show}
+        />
       )}
       <Card className="px-5 py-3.5">
         {all.length === 0 ? (
           <p className={MESSAGE}>
-            No securities yet. They appear once an investment account has holdings or trades.
+            No securities yet. Add one, or they appear once an investment account has holdings or
+            trades.
           </p>
         ) : (
           <>
@@ -255,10 +392,16 @@ export function SecuritiesTab({ focusId }: { focusId: string | null }) {
                 {rows.map((s) => (
                   <SecurityRow
                     key={s.id}
+                    confirming={s.id === confirming}
                     highlighted={s.id === highlighted}
+                    removeError={s.id === confirming ? removeError : null}
+                    removing={removing}
                     rowRef={s.id === highlighted ? focusRow : undefined}
                     security={s}
+                    onAskRemove={() => askRemove(s.id)}
                     onEdit={() => setEditing(s)}
+                    onKeep={() => askRemove(null)}
+                    onRemove={() => void remove(s.id)}
                   />
                 ))}
               </ul>

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   finalTargets,
   planTrades,
+  tiltProblem,
   targetKey,
   targetTotals,
   type TargetSetup,
@@ -48,11 +49,70 @@ describe('finalTargets', () => {
     expect(sum(t.map((x) => x.target))).toBeCloseTo(1, 9);
   });
 
-  it('tilt then scale within the class', () => {
+  it('tilt adds points within the class', () => {
     const s = startingSetup();
     s.regions[0].tiltPct = 20;
     const t = finalTargets(s);
-    expect(t[0].shareOfClass).toBeCloseTo(0.6069, 4);
+    expect(t[0].shareOfClass).toBeCloseTo(0.7627, 4);
+    expect(t[1].shareOfClass).toBeCloseTo(0.1531, 4);
+    expect(t[2].shareOfClass).toBeCloseTo(0.0842, 4);
+    expect(sum(t.map((x) => x.target))).toBeCloseTo(1, 9);
+  });
+
+  it('two tilts; untilted regions make room', () => {
+    const s = startingSetup();
+    s.regions[0].tiltPct = 10;
+    s.regions[2].tiltPct = -5;
+    const t = finalTargets(s);
+    expect(t[0].shareOfClass).toBeCloseTo(0.6627, 4);
+    expect(t[2].shareOfClass).toBeCloseTo(0.1052, 4);
+    expect(t[1].shareOfClass).toBeCloseTo(0.2321, 4);
+    expect(sum(t.map((x) => x.target))).toBeCloseTo(1, 9);
+  });
+
+  it('all tilted must net to zero', () => {
+    const base = finalTargets(startingSetup()).map((x) => x.shareOfClass ?? 0);
+    const s = startingSetup();
+    [5, -3, -2].forEach((v, i) => (s.regions[i].tiltPct = v));
+    const t = finalTargets(s);
+    expect(tiltProblem(s)).toBeNull();
+    [5, -3, -2].forEach((v, i) => expect(t[i].shareOfClass).toBeCloseTo(base[i] + v / 100, 9));
+    [5, -2, -2].forEach((v, i) => (s.regions[i].tiltPct = v));
+    expect(tiltProblem(s)).toBe(
+      'With no untilted region to make room, tilts must add up to 0 (they add up to +1.0)'
+    );
+  });
+
+  it('tilt below zero is a problem', () => {
+    const s = startingSetup();
+    s.regions[2].tiltPct = -20;
+    expect(tiltProblem(s)).toBe('Tilts leave Emerging below 0% of Stocks');
+  });
+
+  it('above 100', () => {
+    const s = startingSetup();
+    s.regions[0].tiltPct = 50;
+    expect(tiltProblem(s)).toBe('Tilts push US above 100% of Stocks');
+  });
+
+  it('new region with no countries takes exactly its tilt', () => {
+    const s = startingSetup();
+    s.regions.push({ id: 'new', name: 'New', tiltPct: 5, buySecurityId: null });
+    const t = finalTargets(s);
+    expect(t[3].shareOfClass).toBeCloseTo(0.05, 9);
+    expect(t[0].shareOfClass).toBeCloseTo(0.5627 * 0.95, 4);
+    expect(sum(t.map((x) => x.target))).toBeCloseTo(1, 9);
+  });
+
+  it('no countries: no problem, all zero', () => {
+    const s = startingSetup({ countries: [] });
+    s.regions[0].tiltPct = 10;
+    expect(tiltProblem(s)).toBeNull();
+    expect(
+      finalTargets(s)
+        .slice(0, 3)
+        .map((x) => x.target)
+    ).toEqual([0, 0, 0]);
   });
 
   it('class percentages scale', () => {

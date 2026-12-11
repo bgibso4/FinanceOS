@@ -26,7 +26,7 @@ import { getInvestmentServices } from '@/lib/investments/services';
 import { isoDay } from '@/lib/investments/dates';
 import { GET as search } from '@/app/api/investments/securities/search/route';
 import { GET as list, POST as create } from '@/app/api/investments/securities/route';
-import { PATCH as patch } from '@/app/api/investments/securities/[id]/route';
+import { DELETE as remove, PATCH as patch } from '@/app/api/investments/securities/[id]/route';
 import {
   BalanceRowSource,
   BalanceSource,
@@ -89,9 +89,104 @@ describe('investment securities APIs', () => {
           latest: { price: 11, date: '2026-10-08' },
           hasInstitutionPrice: false,
           heldIn: 1,
+          added: false,
+          removeBlockedBy: null,
         },
       ],
       symbolHint: 'Use test symbols.',
+    });
+  });
+
+  describe('adding securities to the list', () => {
+    const listed = async () => (await (await list()).json()).securities;
+
+    it('POST add lists a security nothing holds, as added', async () => {
+      const res = await create(json('POST', { symbol: 'AAA', add: true }));
+      expect(res.status).toBe(201);
+      expect(await listed()).toEqual([
+        expect.objectContaining({
+          priceSymbol: 'AAA',
+          heldIn: 0,
+          added: true,
+          removeBlockedBy: null,
+        }),
+      ]);
+    });
+
+    it('POST add on a security an abandoned search created reuses it without a quote', async () => {
+      const { services } = testServices(testPrisma, { closes: { AAA: { '2026-10-09': 10 } } });
+      const quote = vi.spyOn(services.quotes, 'get');
+      vi.mocked(getInvestmentServices).mockResolvedValue(services);
+      await create(json('POST', { symbol: 'AAA' }));
+      expect(await listed()).toEqual([]);
+      const res = await create(json('POST', { symbol: 'AAA', add: true }));
+      expect(res.status).toBe(200);
+      expect(quote).toHaveBeenCalledTimes(1);
+      expect(await listed()).toHaveLength(1);
+    });
+
+    it('a plain POST still does not list it', async () => {
+      await create(json('POST', { symbol: 'AAA' }));
+      expect(await listed()).toEqual([]);
+    });
+
+    it('DELETE takes an added security off the list', async () => {
+      const { security } = await (await create(json('POST', { symbol: 'AAA', add: true }))).json();
+      const res = await remove(json('DELETE', {}), params(security.id));
+      expect(await res.json()).toEqual({ success: true });
+      expect(await listed()).toEqual([]);
+      expect(await testPrisma.security.findUnique({ where: { id: security.id } })).not.toBeNull();
+    });
+
+    it('DELETE refuses while a region buys with it', async () => {
+      const { security } = await (await create(json('POST', { symbol: 'AAA', add: true }))).json();
+      await testPrisma.targetRegion.create({
+        data: { name: 'US', sortOrder: 0, buySecurityId: security.id },
+      });
+      const res = await remove(json('DELETE', {}), params(security.id));
+      expect(res.status).toBe(409);
+      expect((await res.json()).error).toBe('Used in Targets: remove it there first');
+      expect((await listed())[0].removeBlockedBy).toBe('Used in Targets: remove it there first');
+    });
+
+    it('DELETE refuses while a class buys with it', async () => {
+      const { security } = await (await create(json('POST', { symbol: 'AAA', add: true }))).json();
+      await testPrisma.targetClass.create({
+        data: { name: 'Bonds', pct: 20, sortOrder: 0, buySecurityId: security.id },
+      });
+      const res = await remove(json('DELETE', {}), params(security.id));
+      expect(res.status).toBe(409);
+      expect((await listed())[0].removeBlockedBy).toBe('Used in Targets: remove it there first');
+    });
+
+    it('a target-blocked security that is not added still reports removeBlockedBy', async () => {
+      const s = await seedSecurity(testPrisma, { priceSymbol: 'TTT' });
+      await testPrisma.targetClass.create({
+        data: { name: 'Bonds', pct: 20, sortOrder: 0, buySecurityId: s.id },
+      });
+      await testPrisma.security.update({ where: { id: s.id }, data: { userAdded: true } });
+      const [row] = await listed();
+      expect(row.removeBlockedBy).toBe('Used in Targets: remove it there first');
+    });
+
+    it('DELETE refuses a held security and one not added', async () => {
+      const a = await seedInvestmentAccount(testPrisma);
+      const held = await seedSecurity(testPrisma, { priceSymbol: 'HHH' });
+      await testPrisma.security.update({ where: { id: held.id }, data: { userAdded: true } });
+      await seedSnapshot(testPrisma, {
+        accountId: a.id,
+        securityId: held.id,
+        date: '2026-10-01',
+        quantity: 1,
+        price: 10,
+      });
+      const plain = await seedSecurity(testPrisma, { priceSymbol: 'PPP' });
+      expect((await remove(json('DELETE', {}), params(held.id))).status).toBe(400);
+      expect((await remove(json('DELETE', {}), params(plain.id))).status).toBe(400);
+    });
+
+    it('DELETE unknown id', async () => {
+      expect((await remove(json('DELETE', {}), params('nope'))).status).toBe(404);
     });
   });
 

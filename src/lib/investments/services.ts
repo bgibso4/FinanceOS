@@ -12,7 +12,6 @@ import { InvestmentOverviewService } from './overview';
 import { InvestmentRefreshService } from './refresh';
 import { ensureStoredCodes } from './rename-stored-codes';
 import { SecurityListReader } from './security-list';
-import { TargetPlanner } from './targets/planner';
 import { TargetSettingsService } from './targets/settings';
 import { ValuationService } from './valuation';
 
@@ -27,7 +26,6 @@ export type InvestmentServices = {
   overview: InvestmentOverviewService;
   securityList: SecurityListReader;
   targets: TargetSettingsService;
-  planner: TargetPlanner;
   fxRates: ExchangeRateHistory;
 };
 
@@ -57,7 +55,6 @@ export function createInvestmentServices(deps: {
     refresh: new InvestmentRefreshService(prices, valuation, catalog, enteredBalances),
     overview: new InvestmentOverviewService(prisma, history, holdings, prices, clock),
     targets,
-    planner: new TargetPlanner(prisma, targets, holdings, clock),
     securityList: new SecurityListReader(prisma, provider.symbolHint, clock),
     fxRates: new ExchangeRateHistory(prisma, provider, clock),
   };

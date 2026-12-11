@@ -341,6 +341,7 @@ export async function exportDatabase(): Promise<SyncPayload> {
       proxySecurityId: r.proxySecurityId,
       targetClassId: r.targetClassId,
       targetRegionId: r.targetRegionId,
+      userAdded: r.userAdded,
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
     })),
@@ -736,11 +737,13 @@ export async function importDatabase(payload: SyncPayload): Promise<void> {
         proxySecurityId: _proxy,
         targetClassId: _class,
         targetRegionId: _region,
+        userAdded,
         ...rest
       } = r;
       await tx.security.create({
         data: {
           ...rest,
+          userAdded: userAdded ?? false,
           pricesFetchedFrom: pricesFetchedFrom ? new Date(pricesFetchedFrom) : null,
           createdAt: new Date(r.createdAt),
           updatedAt: new Date(r.updatedAt),
