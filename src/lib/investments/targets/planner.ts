@@ -7,7 +7,10 @@ import { addDays, isoDay, utcDay } from '../dates';
 import { roundCents } from '../money';
 import { finalTargets, planTrades, targetKey, targetTotals } from './allocation';
 import { loadCurrentHoldings } from './load-holdings';
+import type { LeftOutItem, PlanRate } from './plan';
 import type { TargetSettingsService } from './settings';
+
+export type { LeftOutItem, LeftOutReason, PlanRate } from './plan';
 
 /** A price is stale when it is more than this many days older than today. */
 const STALE_AFTER_DAYS = 3;
@@ -41,19 +44,6 @@ export type PlanRow = {
     value: number;
   }[];
 };
-
-export type LeftOutReason = 'account_excluded' | 'balance_only' | 'cash' | 'not_counted';
-export type LeftOutItem = {
-  accountId: string;
-  /** Null for account-level items (a left-out account, a balance with no holdings). */
-  securityId: string | null;
-  label: string;
-  reason: LeftOutReason;
-  value: number;
-};
-
-/** One unit of `currency` in the base currency, for the notes under the plan. */
-export type PlanRate = { currency: string; rate: number };
 
 export type InvestPlan =
   | {
