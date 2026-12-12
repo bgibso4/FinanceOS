@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { cn } from '@/lib/cn';
@@ -11,7 +11,8 @@ import { Input } from '@/components/ui/input';
 import { DRAWER_PUSH_CLASS } from '@/components/ui/drawer';
 import { ds } from '@/lib/design-system';
 import { triggerSync } from '@/lib/cloud-sync';
-import { FilterRibbon } from '@/components/filter-ribbon';
+import { fmtMoney } from '@/lib/currency';
+import type { SearchCounts, SearchSummary } from '@/lib/transaction-search';
 import type { TagDef } from '@/components/tag-input';
 import { CategorySelect } from '@/components/transactions/category-select';
 import { BulkEditBar } from '@/components/transactions/bulk-edit-bar';
@@ -20,6 +21,14 @@ import { postTag } from '@/components/transactions/create-tag';
 import { TransactionDrawer } from '@/components/transactions/transaction-drawer';
 import { TransactionTable, formatCurrency } from '@/components/transactions/transaction-table';
 import { fetchTrips, useTransactionDrawer } from '@/components/transactions/use-transaction-drawer';
+import { useTransactionQuery } from '@/components/transactions/use-transaction-query';
+import { accountOptions, groupCounts } from '@/components/transactions/filter-options';
+import { TransactionSearchBar } from '@/components/transactions/transaction-search-bar';
+import {
+  TransactionFilterChips,
+  TransactionFilters,
+  transactionHeaderFilters,
+} from '@/components/transactions/transaction-filters';
 import type { Category, TripOption, Tx } from '@/components/transactions/types';
 
 type Queue = {
@@ -62,7 +71,15 @@ function TransactionsPageContent() {
   const [userSettings, setUserSettings] = useState<UserSettings | null>(null);
   const [pendingCategories, setPendingCategories] = useState<Record<string, string>>({});
   const [pendingNotes, setPendingNotes] = useState<Record<string, string>>({});
-  const [accounts, setAccounts] = useState<{ id: string; name: string }[]>([]);
+  // Every account, closed ones too: an all-time search can still name an old account.
+  const [accounts, setAccounts] = useState<{ id: string; name: string; isActive: boolean }[]>([]);
+  const [summary, setSummary] = useState<SearchSummary | null>(null);
+  const [counts, setCounts] = useState<SearchCounts>({ categories: {}, accounts: {} });
+  const search = useTransactionQuery();
+  const { query, apiParams } = search;
+  const [panelOpen, setPanelOpen] = useState(false);
+  const filterButtonRef = useRef<HTMLButtonElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [trips, setTrips] = useState<TripOption[]>([]);
 
   // Tag state
@@ -106,29 +123,21 @@ function TransactionsPageContent() {
     loadData();
   }, [searchParams]);
 
+  const transactionsUrl = `/api/transactions?${apiParams}`;
+  const applyTransactions = (data: {
+    transactions?: Tx[];
+    summary?: SearchSummary;
+    counts?: SearchCounts;
+  }) => {
+    setTransactions(data.transactions ?? []);
+    setSummary(data.summary ?? null);
+    setCounts(data.counts ?? { categories: {}, accounts: {} });
+  };
+
   const loadData = async () => {
-    const queryParams = new URLSearchParams();
-    const preset = searchParams.get('preset');
-    const account = searchParams.get('account');
-    const category = searchParams.get('category');
-    const merchant = searchParams.get('merchant');
-    const startDate = searchParams.get('startDate');
-    const endDate = searchParams.get('endDate');
-    const tag = searchParams.get('tag');
-
-    if (preset) queryParams.set('preset', preset);
-    if (account) queryParams.set('account', account);
-    if (category) queryParams.set('category', category);
-    if (merchant) queryParams.set('merchant', merchant);
-    if (startDate) queryParams.set('startDate', startDate);
-    if (endDate) queryParams.set('endDate', endDate);
-    if (tag) queryParams.set('tag', tag);
-
-    const queryString = queryParams.toString();
-
     const [queueData, txData, catData, accData, settingsData, tagsData] = await Promise.all([
       fetch('/api/review-queue').then((r) => r.json()),
-      fetch(`/api/transactions${queryString ? `?${queryString}` : ''}`).then((r) => r.json()),
+      fetch(transactionsUrl).then((r) => r.json()),
       fetch('/api/categories').then((r) => r.json()),
       fetch('/api/accounts').then((r) => r.json()),
       fetch('/api/settings').then((r) => r.json()),
@@ -136,7 +145,7 @@ function TransactionsPageContent() {
     ]);
 
     setQueue(queueData);
-    setTransactions(txData.transactions ?? []);
+    applyTransactions(txData);
     setCategories(catData.categories ?? []);
     setAccounts(accData.accounts ?? []);
     setUserSettings(settingsData.settings ?? null);
@@ -144,31 +153,12 @@ function TransactionsPageContent() {
   };
 
   const loadLists = async () => {
-    const queryParams = new URLSearchParams();
-    const preset = searchParams.get('preset');
-    const account = searchParams.get('account');
-    const category = searchParams.get('category');
-    const merchant = searchParams.get('merchant');
-    const startDate = searchParams.get('startDate');
-    const endDate = searchParams.get('endDate');
-    const tag = searchParams.get('tag');
-
-    if (preset) queryParams.set('preset', preset);
-    if (account) queryParams.set('account', account);
-    if (category) queryParams.set('category', category);
-    if (merchant) queryParams.set('merchant', merchant);
-    if (startDate) queryParams.set('startDate', startDate);
-    if (endDate) queryParams.set('endDate', endDate);
-    if (tag) queryParams.set('tag', tag);
-
-    const queryString = queryParams.toString();
-
     const [queueData, txData] = await Promise.all([
       fetch('/api/review-queue').then((r) => r.json()),
-      fetch(`/api/transactions${queryString ? `?${queryString}` : ''}`).then((r) => r.json()),
+      fetch(transactionsUrl).then((r) => r.json()),
     ]);
     setQueue(queueData);
-    setTransactions(txData.transactions ?? []);
+    applyTransactions(txData);
   };
 
   const setPendingCategory = (transactionId: string, categoryId: string) => {
@@ -205,7 +195,26 @@ function TransactionsPageContent() {
       );
     },
   });
-  const { openId, openTransaction } = drawer;
+  const { openId } = drawer;
+  // The panel and the drawer are never open together.
+  const openTransaction: typeof drawer.openTransaction = (id, options) => {
+    setPanelOpen(false);
+    drawer.openTransaction(id, options);
+  };
+  const togglePanel = () =>
+    panelOpen ? setPanelOpen(false) : void drawer.closeThen(() => setPanelOpen(true));
+
+  const accountList = accountOptions(accounts, counts.accounts, query.accounts);
+  const categoryCounts = groupCounts(categories, counts.categories);
+  const listsPicked = [query.categories, query.accounts, query.tags].filter((l) => l.length).length;
+  const baseCurrency = userSettings?.baseCurrency ?? 'USD';
+  const money = (v: number) => fmtMoney(v, { cents: true, currency: baseCurrency });
+  const resultsLine =
+    summary &&
+    (query.q || listsPicked
+      ? `${summary.count} results · ${money(summary.moneyOut)} out · ${money(summary.moneyIn)} in`
+      : String(summary.count));
+  const listProps = { query, onList: search.setList };
   // Every refresh goes through the drawer's, so a pending open waits on one already running.
   const refreshTransactionsAndQueue = drawer.drawerProps.onChanged;
 
@@ -531,9 +540,40 @@ function TransactionsPageContent() {
         ))}
       </div>
 
-      <Suspense fallback={<div className="h-12" />}>
-        <FilterRibbon />
-      </Suspense>
+      {tab === 'all' && (
+        <>
+          <TransactionSearchBar
+            filterButtonRef={filterButtonRef}
+            filterCount={listsPicked}
+            inputRef={searchInputRef}
+            panelOpen={panelOpen}
+            query={query}
+            searchText={search.searchText}
+            onClearSearch={search.clearSearch}
+            onCustom={search.setCustom}
+            onPickPreset={search.pickPreset}
+            onSearchText={search.setSearchText}
+            onTogglePanel={togglePanel}
+          />
+          <TransactionFilterChips
+            {...listProps}
+            accounts={accountList}
+            categories={categories}
+            onClearAll={search.clearAll}
+          />
+          <TransactionFilters
+            {...listProps}
+            accounts={accountList}
+            anchorRef={filterButtonRef}
+            categories={categories}
+            categoryCounts={categoryCounts}
+            open={panelOpen}
+            tags={availableTags.map((t) => t.name)}
+            onClearAll={search.clearAll}
+            onClose={() => setPanelOpen(false)}
+          />
+        </>
+      )}
 
       {tab === 'review' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -574,7 +614,12 @@ function TransactionsPageContent() {
       {tab === 'all' && (
         <Card>
           <CardHeader className="flex items-center justify-between">
-            <div className={`text-sm font-semibold ${ds.text.primary}`}>All transactions</div>
+            <div className={`text-sm font-semibold ${ds.text.primary}`}>
+              <span>All transactions</span>
+              {resultsLine && (
+                <span className={`ml-2 text-xs font-normal ${ds.text.muted}`}>{resultsLine}</span>
+              )}
+            </div>
             <div className="flex items-center gap-2">
               {selectMode ? (
                 <Button
@@ -627,8 +672,15 @@ function TransactionsPageContent() {
           <CardContent className="overflow-x-auto">
             <TransactionTable
               availableTags={availableTags}
-              baseCurrency={userSettings?.baseCurrency ?? 'USD'}
+              baseCurrency={baseCurrency}
               compact={drawer.isOpen}
+              headerFilters={transactionHeaderFilters({
+                ...listProps,
+                accounts: accountList,
+                categories,
+                categoryCounts,
+              })}
+              highlight={query.q}
               openId={openId}
               rows={transactions}
               select={{
@@ -638,6 +690,17 @@ function TransactionsPageContent() {
               }}
               onOpen={openTransaction}
             />
+            {summary && transactions.length === 0 && (
+              <div className={`flex flex-col items-center gap-3 py-10 text-sm ${ds.text.muted}`}>
+                No transactions match
+                <Button
+                  className="bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] py-2 px-4 text-sm"
+                  onClick={search.clearAll}
+                >
+                  Clear search and filters
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
@@ -650,7 +713,7 @@ function TransactionsPageContent() {
         ref={drawer.ref}
         accounts={accounts}
         availableTags={availableTags}
-        baseCurrency={userSettings?.baseCurrency ?? 'USD'}
+        baseCurrency={baseCurrency}
         categories={categories}
         onCreateTag={createTag}
         {...drawer.drawerProps}

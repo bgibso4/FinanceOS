@@ -22,11 +22,11 @@ export type TransactionQuery = {
   tags: string[];
 };
 
-type List = 'categories' | 'accounts' | 'tags';
+export type TransactionList = 'categories' | 'accounts' | 'tags';
 type Range = { preset: DateRangePreset; startDate: string; endDate: string };
 
 /** The URL parameter behind each list; the names parseFilters reads. */
-const LIST_PARAM: Record<List, string> = {
+const LIST_PARAM: Record<TransactionList, string> = {
   categories: 'category',
   accounts: 'account',
   tags: 'tag',
@@ -145,7 +145,7 @@ export function useTransactionQuery() {
   const setCustom = (startDate: string, endDate: string) =>
     pickRange({ preset: 'custom', startDate, endDate });
 
-  const setList = (list: List, ids: string[]) =>
+  const setList = (list: TransactionList, ids: string[]) =>
     write((next) => {
       next.delete(LIST_PARAM[list]);
       ids.forEach((id) => next.append(LIST_PARAM[list], id));
