@@ -4,7 +4,6 @@ import { useState, type ReactNode } from 'react';
 import type { Category } from '@/components/transactions/types';
 import { Input } from '@/components/ui/input';
 import { childrenByParent } from '@/lib/analytics-series';
-import { fmtMoney } from '@/lib/currency';
 import { byName } from '@/lib/sort-by-name';
 import { UNCATEGORIZED } from '@/lib/transaction-filters';
 import { TickRow, type Ticked } from './tick-row';
@@ -13,8 +12,8 @@ type CategoryPickerProps = {
   categories: Category[];
   selected: string[];
   onChange(selected: string[]): void;
-  /** Spend for the period by group id (a top-level category is its own group), plus UNCATEGORIZED. */
-  groupTotals: Record<string, number>;
+  /** The figure shown beside a group (a top-level category is its own group), or UNCATEGORIZED. */
+  asideFor(id: string): string;
 };
 
 type Group = { cat: Category; children: Category[] };
@@ -53,18 +52,12 @@ function RootRow({ lead, children }: { lead?: ReactNode; children: ReactNode }) 
 const matches = (name: string, q: string) => name.toLowerCase().includes(q);
 
 /** Groups with tick boxes (all / some / none) and their categories indented below. */
-export function CategoryPicker({
-  categories,
-  selected,
-  onChange,
-  groupTotals,
-}: CategoryPickerProps) {
+export function CategoryPicker({ categories, selected, onChange, asideFor }: CategoryPickerProps) {
   const [search, setSearch] = useState('');
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
   const q = search.trim().toLowerCase();
   const groups = groupsOf(categories);
   const ticked = new Set(selected);
-  const total = (id: string) => fmtMoney(groupTotals[id] ?? 0);
 
   const toggle = (ids: string[], on: boolean) => {
     const next = new Set(ticked);
@@ -96,7 +89,7 @@ export function CategoryPicker({
             return (
               <RootRow key={cat.id}>
                 <TickRow
-                  aside={total(cat.id)}
+                  aside={asideFor(cat.id)}
                   checked={ticked.has(cat.id)}
                   label={cat.name}
                   onToggle={() => toggle([cat.id], !ticked.has(cat.id))}
@@ -133,7 +126,7 @@ export function CategoryPicker({
                 }
               >
                 <TickRow
-                  aside={total(cat.id)}
+                  aside={asideFor(cat.id)}
                   checked={state}
                   label={cat.name}
                   onToggle={() => toggle([cat.id, ...children.map((c) => c.id)], state !== true)}
@@ -155,7 +148,7 @@ export function CategoryPicker({
         {matches('Uncategorized', q) && (
           <RootRow>
             <TickRow
-              aside={total(UNCATEGORIZED)}
+              aside={asideFor(UNCATEGORIZED)}
               checked={ticked.has(UNCATEGORIZED)}
               label="Uncategorized"
               onToggle={() => toggle([UNCATEGORIZED], !ticked.has(UNCATEGORIZED))}
