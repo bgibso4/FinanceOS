@@ -4,6 +4,7 @@ import { Fragment, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { formatAmountCompact } from '@/lib/currency';
 import { ds } from '@/lib/design-system';
+import { netAmount } from '@/lib/transaction-rows';
 import type { TagDef } from '@/components/tag-input';
 import type { Tx } from './types';
 
@@ -205,13 +206,7 @@ function TransactionRow({
         {formatCurrency(tx.amount, tx.account?.currency, baseCurrency)}
         {!tx.isOffset && tx.offsetTransactions && tx.offsetTransactions.length > 0 && (
           <div className="text-xs text-[var(--text-muted)] font-normal mt-0.5">
-            Net:{' '}
-            {(() => {
-              // Calculate net based on whether linked transactions are same sign or opposite
-              const linkedTotal = tx.offsetTransactions.reduce((sum, r) => sum + r.amount, 0);
-              const netAmount = tx.amount + linkedTotal;
-              return formatCurrency(netAmount, tx.account?.currency, baseCurrency);
-            })()}
+            Net: {formatCurrency(netAmount(tx), tx.account?.currency, baseCurrency)}
           </div>
         )}
       </td>

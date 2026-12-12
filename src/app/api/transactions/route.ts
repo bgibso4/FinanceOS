@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
-import { DEFAULT_DATE_PRESET, parseFilters, resolveDateRange } from '@/lib/filters';
-import { filterWhere, matchesTags } from '@/lib/transaction-filters';
-import { TX_ROW_INCLUDE, toTxRow } from '@/lib/transaction-rows';
+import { DEFAULT_DATE_PRESET, parseFilters } from '@/lib/filters';
+import { searchTransactions } from '@/lib/transaction-search';
+import type { DateRangePreset } from '@/lib/types';
 import { autoCategorize, normalizeMerchant } from '@/lib/categorization';
 
 const createSchema = z.object({
@@ -16,42 +16,21 @@ const createSchema = z.object({
   tags: z.array(z.string()).optional(),
 });
 
+const PRESETS = new Set<string>([
+  'this-month',
+  'last-month',
+  'last-3-months',
+  'ytd',
+  'last-12-months',
+  'all-time',
+  'custom',
+]);
+
 export async function GET(req: NextRequest) {
   const search = req.nextUrl.searchParams;
-  const filters = parseFilters(search);
-  const preset = (search.get('preset') ?? DEFAULT_DATE_PRESET) as any;
-
-  const { startDate, endDate } = resolveDateRange(preset, filters.startDate, filters.endDate);
-
-  const where = {
-    date: { gte: startDate, lte: endDate },
-    isSplitParent: false,
-    ...filterWhere(filters),
-  };
-
-  const transactions = await prisma.transaction.findMany({
-    where,
-    orderBy: { date: 'desc' },
-    include: TX_ROW_INCLUDE,
-  });
-
-  // Filter by date string to handle timezone issues
-  let filtered = transactions;
-  if (preset === 'custom' && (filters.startDate || filters.endDate)) {
-    filtered = filtered.filter((tx) => {
-      const txDateStr = tx.date.toISOString().split('T')[0]; // Get YYYY-MM-DD
-      if (filters.startDate && txDateStr < filters.startDate) return false;
-      if (filters.endDate && txDateStr > filters.endDate) return false;
-      return true;
-    });
-  }
-
-  // Tags are a JSON string column, so they are matched in JS
-  filtered = filtered.filter((tx) => matchesTags(tx.tags, filters.tags));
-
-  const shaped = filtered.map(toTxRow);
-
-  return NextResponse.json({ transactions: shaped });
+  const requested = search.get('preset') ?? '';
+  const preset = PRESETS.has(requested) ? (requested as DateRangePreset) : DEFAULT_DATE_PRESET;
+  return NextResponse.json(await searchTransactions(prisma, parseFilters(search), preset));
 }
 
 export async function POST(req: NextRequest) {

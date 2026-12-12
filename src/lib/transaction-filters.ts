@@ -37,6 +37,19 @@ export function searchWhere(q: string): Prisma.TransactionWhereInput {
 }
 
 /**
+ * Prisma's `contains` is a LIKE, so a "%" or "_" in the term acts as a wildcard and can only
+ * widen the SQL match. For such terms (never amounts) this re-checks the text literally.
+ */
+export function matchesSearchText(
+  tx: { merchant: string; note: string | null },
+  q?: string
+): boolean {
+  if (!q || !/[%_]/.test(q)) return true;
+  const needle = q.toLowerCase();
+  return [tx.merchant, tx.note ?? ''].some((text) => text.toLowerCase().includes(needle));
+}
+
+/**
  * The SQL part of the shared filter rules: accounts, categories and merchant.
  * Tags live in a JSON string column, so they are checked in JS with matchesTags.
  * SQLite's LIKE ignores ASCII case, so merchant needs no `mode`.

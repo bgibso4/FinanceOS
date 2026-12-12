@@ -107,9 +107,9 @@ async function loadPeriodTransactions(
 }
 
 /** A stored transaction date as its calendar day, `YYYY-MM-DD`. */
-const dayOf = (date: Date): string => date.toISOString().slice(0, 10);
+export const dayOf = (date: Date): string => date.toISOString().slice(0, 10);
 
-const withinDays = (day: string, from?: string, to?: string) =>
+export const withinDays = (day: string, from?: string, to?: string) =>
   (!from || day >= from) && (!to || day <= to);
 
 /** The filters for a window other than the one their day strings name. */
