@@ -213,11 +213,12 @@ function TransactionsPageContent() {
   const accountList = accountOptions(accounts, counts.accounts, query.accounts);
   const categoryCounts = groupCounts(categories, counts.categories);
   const listsPicked = [query.categories, query.accounts, query.tags].filter((l) => l.length).length;
+  const searchOrListsSet = Boolean(query.q) || listsPicked > 0;
   const baseCurrency = userSettings?.baseCurrency ?? 'USD';
   const money = (v: number) => fmtMoney(v, { cents: true, currency: baseCurrency });
   const resultsLine =
     summary &&
-    (query.q || listsPicked
+    (searchOrListsSet
       ? `${summary.count} results · ${money(summary.moneyOut)} out · ${money(summary.moneyIn)} in`
       : String(summary.count));
   const listProps = { query, onList: search.setList };
@@ -698,13 +699,19 @@ function TransactionsPageContent() {
             />
             {summary && transactions.length === 0 && (
               <div className={`flex flex-col items-center gap-3 py-10 text-sm ${ds.text.muted}`}>
-                No transactions match
-                <Button
-                  className="bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] py-2 px-4 text-sm"
-                  onClick={search.clearAll}
-                >
-                  Clear search and filters
-                </Button>
+                {searchOrListsSet ? (
+                  <>
+                    No transactions match
+                    <Button
+                      className="bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] py-2 px-4 text-sm"
+                      onClick={search.clearAll}
+                    >
+                      Clear search and filters
+                    </Button>
+                  </>
+                ) : (
+                  'No transactions found in this date range.'
+                )}
               </div>
             )}
           </CardContent>

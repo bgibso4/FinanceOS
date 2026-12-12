@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -44,6 +45,11 @@ export function FilterPopover({
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const [place, setPlace] = useState({ top: 0, right: 0 });
+  // Re-keys the body every time the card opens, so its collapsible sections start closed.
+  const [opened, setOpened] = useState(0);
+  useEffect(() => {
+    if (open) setOpened((n) => n + 1);
+  }, [open]);
 
   useLayoutEffect(() => {
     if (!open || !mounted) return;
@@ -128,7 +134,9 @@ export function FilterPopover({
         </button>
       </div>
 
-      <div className="max-h-[470px] overflow-y-auto px-5">{children}</div>
+      <div className="max-h-[470px] overflow-y-auto px-5">
+        <Fragment key={opened}>{children}</Fragment>
+      </div>
 
       <div className="flex items-center gap-3 border-t border-[var(--border)] px-5 py-3.5">
         <button

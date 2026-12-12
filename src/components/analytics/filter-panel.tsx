@@ -16,7 +16,7 @@ import { activeFilterCount, capped, type AnalyticsQuery } from '@/lib/analytics-
 import { picksFor } from '@/lib/analytics-series';
 import { byName } from '@/lib/sort-by-name';
 import { CategoryPicker } from './category-picker';
-import { TickRow } from './tick-row';
+import { TickListSection } from './tick-row';
 
 /** P6: the merchant box applies this long after typing stops, so keystrokes don't refetch. */
 const MERCHANT_DELAY_MS = 300;
@@ -35,9 +35,6 @@ type FilterPanelProps = {
   /** The button that opens the panel: pressing it isn't an "outside" click. */
   anchorRef: RefObject<HTMLElement | null>;
 };
-
-const toggled = (list: string[], v: string) =>
-  list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
 
 /**
  * The Analytics filters, inside the shared glass popover (spec section 4). Picks apply at once
@@ -59,18 +56,12 @@ export function FilterPanel({
   const latest = useRef({ query, onChange });
   latest.current = { query, onChange };
   const [merchantBox, setMerchantBox] = useState(0);
-  // Keys the collapsible sections so each starts closed every time the panel opens.
-  const [opened, setOpened] = useState(0);
-  useEffect(() => {
-    if (open) setOpened((n) => n + 1);
-  }, [open]);
   const set = (patch: Partial<AnalyticsQuery>) => onChange({ ...query, ...patch });
   const { period } = query;
   const setCustom = (start: string, end: string) => {
     if (!start || !end || start > end || end > today) return;
     set({ period: { kind: 'custom', anchor: end.slice(0, 7), custom: { start, end } } });
   };
-  const accountName = new Map(accounts.map((a) => [a.id, a.name]));
   const pickNames = picksFor(query.categories, categories).map((p) => p.label);
 
   return (
@@ -119,7 +110,6 @@ export function FilterPanel({
       </FilterSection>
 
       <FilterSection
-        key={`categories-${opened}`}
         collapsible
         emptySummary={`Any · ${categories.length}`}
         summary={pickNames.length ? capped(pickNames) : undefined}
@@ -133,43 +123,19 @@ export function FilterPanel({
         />
       </FilterSection>
 
-      <FilterSection
-        key={`accounts-${opened}`}
-        collapsible
-        emptySummary={`Any · ${accounts.length}`}
-        summary={
-          query.accounts.length
-            ? capped(query.accounts.map((id) => accountName.get(id) ?? id))
-            : undefined
-        }
+      <TickListSection
+        items={[...accounts].sort(byName).map((a) => ({ id: a.id, label: a.name }))}
+        picked={query.accounts}
         title="Accounts"
-      >
-        {[...accounts].sort(byName).map((a) => (
-          <TickRow
-            key={a.id}
-            checked={query.accounts.includes(a.id)}
-            label={a.name}
-            onToggle={() => set({ accounts: toggled(query.accounts, a.id) })}
-          />
-        ))}
-      </FilterSection>
+        onChange={(ids) => set({ accounts: ids })}
+      />
 
-      <FilterSection
-        key={`tags-${opened}`}
-        collapsible
-        emptySummary={`Any · ${tags.length}`}
-        summary={query.tags.length ? capped(query.tags) : undefined}
+      <TickListSection
+        items={tags.map((t) => ({ id: t, label: t }))}
+        picked={query.tags}
         title="Tags"
-      >
-        {tags.map((t) => (
-          <TickRow
-            key={t}
-            checked={query.tags.includes(t)}
-            label={t}
-            onToggle={() => set({ tags: toggled(query.tags, t) })}
-          />
-        ))}
-      </FilterSection>
+        onChange={(ids) => set({ tags: ids })}
+      />
 
       <FilterSection>
         <OutsideSwitch checked={query.outside} onChange={(outside) => set({ outside })} />

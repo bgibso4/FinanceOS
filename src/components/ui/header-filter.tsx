@@ -17,6 +17,7 @@ export function HeaderFilter({
   searchable,
   optionClass,
   menu,
+  count,
 }: {
   label: string;
   options?: FilterOption[];
@@ -27,6 +28,8 @@ export function HeaderFilter({
   optionClass?: (value: string) => string;
   /** Custom menu content. Replaces the search box and option list; the footer stays. */
   menu?: ReactNode;
+  /** The picks to show when they aren't one value each (a group stores its children too). */
+  count?: number;
 }) {
   // Where the open menu sits on screen. It is portalled to <body> and fixed-positioned, so neither
   // the table's sideways scroll box nor an animated (transformed) ancestor can clip or shift it.
@@ -36,6 +39,7 @@ export function HeaderFilter({
   const ref = useRef<HTMLSpanElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const open = at !== null;
+  const picked = count ?? selected.size;
 
   useEffect(() => {
     if (!open) return;
@@ -72,15 +76,15 @@ export function HeaderFilter({
         aria-expanded={open}
         aria-label={`Filter ${label}`}
         className={`-mx-1 inline-flex items-center gap-1.5 rounded-[5px] px-1 [text-transform:inherit] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-secondary)] ${
-          selected.size ? 'text-[var(--accent)]' : ''
+          picked ? 'text-[var(--accent)]' : ''
         }`}
         type="button"
         onClick={() => (open ? setAt(null) : openMenu())}
       >
         {label}
-        {selected.size > 0 && (
+        {picked > 0 && (
           <span className="rounded-full bg-[color-mix(in_srgb,var(--accent)_15%,transparent)] px-1.5 font-mono text-[10px] normal-case tracking-normal">
-            {selected.size}
+            {picked}
           </span>
         )}
         <svg aria-hidden className="size-2 opacity-70" fill="currentColor" viewBox="0 0 8 8">
@@ -128,14 +132,14 @@ export function HeaderFilter({
             )}
             <div className="mt-1 flex justify-between border-t border-[var(--border)] px-2 pb-0.5 pt-1.5 text-[11.5px]">
               <button
-                className={`font-medium ${selected.size ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`}
+                className={`font-medium ${picked ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`}
                 type="button"
                 onClick={() => onChange(new Set())}
               >
                 Clear
               </button>
               <span className="text-[var(--text-muted)]">
-                {selected.size ? `${selected.size} selected` : 'Showing all'}
+                {picked ? `${picked} selected` : 'Showing all'}
               </span>
             </div>
           </div>,

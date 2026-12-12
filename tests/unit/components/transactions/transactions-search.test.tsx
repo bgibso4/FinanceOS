@@ -184,6 +184,40 @@ describe('Transactions search and filters', () => {
     expect(nav.state.params.getAll('tag')).toEqual([]);
   });
 
+  it('the Category header counts picks the way the chip does', async () => {
+    nav.state.params = new URLSearchParams('tab=all&category=g1&category=c1&category=c2');
+    await loaded();
+    expect(screen.getByRole('list', { name: 'Active filters' })).toHaveTextContent(
+      'Category Shopping'
+    );
+    const header = screen.getByRole('button', { name: 'Filter Category' });
+    expect(header).toHaveTextContent(/^Category1$/);
+    await userEvent.click(header);
+    expect(screen.getByText('1 selected')).toBeInTheDocument();
+  });
+
+  it('an empty range with nothing filtered says so, without a clear button', async () => {
+    txList = [];
+    summary = { count: 0, moneyIn: 0, moneyOut: 0 };
+    render(<TransactionsPage />);
+    expect(
+      await screen.findByText('No transactions found in this date range.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText('No transactions match')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clear search and filters' })).toBeNull();
+  });
+
+  it('/ inside the transaction drawer is left alone', async () => {
+    await loaded();
+    await userEvent.click(screen.getByText('Blue Bottle Coffee'));
+    const drawer = await screen.findByRole('dialog', { name: /Blue Bottle Coffee/ });
+    const close = within(drawer).getByRole('button', { name: 'Close' });
+    close.focus();
+    await userEvent.keyboard('/');
+    expect(searchBox()).not.toHaveFocus();
+    expect(close).toHaveFocus();
+  });
+
   it('/ focuses the search box', async () => {
     await loaded();
     await userEvent.keyboard('/');

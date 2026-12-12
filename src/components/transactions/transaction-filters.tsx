@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState, type RefObject } from 'react';
+import type { RefObject } from 'react';
 import { CategoryPicker } from '@/components/analytics/category-picker';
-import { TickRow } from '@/components/analytics/tick-row';
+import { TickListSection } from '@/components/analytics/tick-row';
 import { ChipRow } from '@/components/ui/filter-chip-row';
 import { FilterPopover, FilterSection } from '@/components/ui/filter-popover';
 import { HeaderFilter } from '@/components/ui/header-filter';
@@ -29,8 +29,26 @@ type TransactionFiltersProps = {
   categoryCounts: Record<string, number>;
 };
 
-const toggled = (list: string[], v: string) =>
-  list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
+/** The picked categories as the chip, panel and header show them: a whole group is one name. */
+const categoryNames = (ids: string[], categories: Category[]) =>
+  picksFor(ids, categories).map((p) => p.label);
+
+/** The category checklist with row counts, shared by the panel and the column header. */
+function CategoryChecklist({
+  query,
+  onList,
+  categories,
+  categoryCounts,
+}: ListProps & { categories: Category[]; categoryCounts: Record<string, number> }) {
+  return (
+    <CategoryPicker
+      asideFor={(id) => String(categoryCounts[id] ?? 0)}
+      categories={categories}
+      selected={query.categories}
+      onChange={(ids) => onList('categories', ids)}
+    />
+  );
+}
 
 /** The Transactions filters in the shared glass popover: categories, accounts and tags. */
 export function TransactionFilters({
@@ -45,13 +63,7 @@ export function TransactionFilters({
   tags,
   categoryCounts,
 }: TransactionFiltersProps) {
-  // Keys the sections so each starts collapsed every time the panel opens.
-  const [opened, setOpened] = useState(0);
-  useEffect(() => {
-    if (open) setOpened((n) => n + 1);
-  }, [open]);
-  const accountName = new Map(accounts.map((a) => [a.id, a.name]));
-  const categoryNames = picksFor(query.categories, categories).map((p) => p.label);
+  const picked = categoryNames(query.categories, categories);
   const nothingSet =
     !query.q && !query.categories.length && !query.accounts.length && !query.tags.length;
 
@@ -64,58 +76,32 @@ export function TransactionFilters({
       onClose={onClose}
     >
       <FilterSection
-        key={`categories-${opened}`}
         collapsible
         emptySummary={`Any · ${categories.length}`}
-        summary={categoryNames.length ? capped(categoryNames) : undefined}
+        summary={picked.length ? capped(picked) : undefined}
         title="Categories"
       >
-        <CategoryPicker
-          asideFor={(id) => String(categoryCounts[id] ?? 0)}
+        <CategoryChecklist
           categories={categories}
-          selected={query.categories}
-          onChange={(ids) => onList('categories', ids)}
+          categoryCounts={categoryCounts}
+          query={query}
+          onList={onList}
         />
       </FilterSection>
 
-      <FilterSection
-        key={`accounts-${opened}`}
-        collapsible
-        emptySummary={`Any · ${accounts.length}`}
-        summary={
-          query.accounts.length
-            ? capped(query.accounts.map((id) => accountName.get(id) ?? id))
-            : undefined
-        }
+      <TickListSection
+        items={accounts.map((a) => ({ id: a.id, label: a.name, aside: String(a.count) }))}
+        picked={query.accounts}
         title="Accounts"
-      >
-        {accounts.map((a) => (
-          <TickRow
-            key={a.id}
-            aside={String(a.count)}
-            checked={query.accounts.includes(a.id)}
-            label={a.name}
-            onToggle={() => onList('accounts', toggled(query.accounts, a.id))}
-          />
-        ))}
-      </FilterSection>
+        onChange={(ids) => onList('accounts', ids)}
+      />
 
-      <FilterSection
-        key={`tags-${opened}`}
-        collapsible
-        emptySummary={`Any · ${tags.length}`}
-        summary={query.tags.length ? capped(query.tags) : undefined}
+      <TickListSection
+        items={tags.map((t) => ({ id: t, label: t }))}
+        picked={query.tags}
         title="Tags"
-      >
-        {tags.map((t) => (
-          <TickRow
-            key={t}
-            checked={query.tags.includes(t)}
-            label={t}
-            onToggle={() => onList('tags', toggled(query.tags, t))}
-          />
-        ))}
-      </FilterSection>
+        onChange={(ids) => onList('tags', ids)}
+      />
     </FilterPopover>
   );
 }
@@ -138,7 +124,7 @@ export function TransactionFilterChips({
     {
       list: 'categories',
       kind: 'Category',
-      names: picksFor(query.categories, categories).map((p) => p.label),
+      names: categoryNames(query.categories, categories),
     },
     {
       list: 'accounts',
@@ -173,13 +159,14 @@ export function transactionHeaderFilters({
   return {
     category: (
       <HeaderFilter
+        count={categoryNames(query.categories, categories).length}
         label="Category"
         menu={
-          <CategoryPicker
-            asideFor={(id) => String(categoryCounts[id] ?? 0)}
+          <CategoryChecklist
             categories={categories}
-            selected={query.categories}
-            onChange={(ids) => onList('categories', ids)}
+            categoryCounts={categoryCounts}
+            query={query}
+            onList={onList}
           />
         }
         selected={new Set(query.categories)}

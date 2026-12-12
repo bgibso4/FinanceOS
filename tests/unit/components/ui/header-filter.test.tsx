@@ -63,4 +63,19 @@ describe('HeaderFilter', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(onChange).toHaveBeenCalledWith(new Set());
   });
+  it('count overrides the badge and footer when picks are not one value each', async () => {
+    render(
+      <HeaderFilter
+        count={1}
+        label="Category"
+        menu={<div>x</div>}
+        selected={new Set(['g', 'c1', 'c2'])}
+        onChange={vi.fn()}
+      />
+    );
+    const header = screen.getByRole('button', { name: /Filter Category/ });
+    expect(header).toHaveTextContent(/^Category1$/);
+    await userEvent.click(header);
+    expect(screen.getByText('1 selected')).toBeInTheDocument();
+  });
 });
