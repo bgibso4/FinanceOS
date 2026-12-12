@@ -13,6 +13,7 @@ import {
 } from '@/components/analytics/category-breakdown';
 import { changeText } from '@/components/analytics/change';
 import { FilterChips } from '@/components/analytics/filter-chips';
+import { FilterButton } from '@/components/ui/filter-button';
 import { FilterPanel } from '@/components/analytics/filter-panel';
 import {
   OverTimeChart,
@@ -99,24 +100,6 @@ function Figure({
   );
 }
 
-function FunnelIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      fill="none"
-      height="18"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="2"
-      viewBox="0 0 24 24"
-      width="18"
-    >
-      <path d="M3 5h18l-7 8.5V19l-4 2v-7.5z" />
-    </svg>
-  );
-}
-
 function AnalyticsContent() {
   const router = useRouter();
   const pathname = usePathname();
@@ -135,6 +118,7 @@ function AnalyticsContent() {
   const [totals, setTotals] = useState<Totals>(NO_TOTALS);
   const [budgets, setBudgets] = useState<BreakdownBudget[]>([]);
   const [days, setDays] = useState<Days>(NO_DAYS);
+  const groupSpend = useMemo(() => groupTotals(days.current, categories), [days, categories]);
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   const [categoryTransactions, setCategoryTransactions] = useState<Tx[]>([]);
   const [loadingTransactions, setLoadingTransactions] = useState(false);
@@ -368,32 +352,12 @@ function AnalyticsContent() {
               onNext={() => setQuery({ ...query, period: stepPeriod(period, 1, today) })}
               onPrev={() => setQuery({ ...query, period: stepPeriod(period, -1, today) })}
             />
-            <button
+            <FilterButton
               ref={filterButton}
-              aria-expanded={panelOpen}
-              aria-label="Filters"
-              className={cn(
-                'relative grid h-11 w-11 flex-none place-items-center rounded-full border shadow-[0_4px_14px_rgba(0,0,0,0.10)] transition-[background-color,color,transform,box-shadow] duration-200 hover:-translate-y-px hover:shadow-[0_8px_26px_rgba(0,0,0,0.2)] motion-reduce:transition-none motion-reduce:hover:translate-y-0',
-                panelOpen
-                  ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
-                  : 'border-[var(--border-hover)] bg-[var(--bg-card)] text-[var(--text-primary)]'
-              )}
-              title="Filters"
-              type="button"
+              count={filterCount}
+              open={panelOpen}
               onClick={togglePanel}
-            >
-              <FunnelIcon />
-              {filterCount > 0 && (
-                <span
-                  className={cn(
-                    'absolute -right-1 -top-1 rounded-[9px] border-2 border-[var(--bg-base)] px-1.5 text-[11px] font-semibold leading-4',
-                    panelOpen ? 'bg-white text-[var(--accent)]' : 'bg-[var(--accent)] text-white'
-                  )}
-                >
-                  {filterCount}
-                </span>
-              )}
-            </button>
+            />
           </div>
         </div>
 
@@ -493,13 +457,13 @@ function AnalyticsContent() {
 
       <FilterPanel
         accounts={refs.accounts}
+        anchorRef={filterButton}
+        asideFor={(id) => fmtMoney(groupSpend[id] ?? 0)}
         categories={categories.filter((c) => c.type === 'expense')}
-        groupTotals={groupTotals(days.current, categories)}
         open={panelOpen}
         query={query}
         tags={refs.availableTags.map((t) => t.name)}
         today={today}
-        toggleRef={filterButton}
         onChange={setQuery}
         onClose={() => setPanelOpen(false)}
       />

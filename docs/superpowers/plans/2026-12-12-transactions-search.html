@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transactions search and filters plan</title>
+<meta name="claude:search" content="Implementation plan for search and filters on a personal finance app's transactions page: eight test-first tasks covering an all-time search query, a search service with counts and totals, a shared frosted-glass filter popover, date chips with All Time, column-header filters and the page itself.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f2f2f7; --surface: #ffffff; --fill: #e9e9ee; --ink: #1c1c1e; --ink-2: #6e6e73; --ink-3: #8a8a8e; --line: #d8d8dc;
+  --tint: #1c1c1e; --on-tint: #ffffff; --soon: #ad500e; --done: #2f7d4f; --info: #3f6fa3; --warn: #a3392f;
+  --serif: "Source Serif 4", "New York", ui-serif, Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #000000; --surface: #1c1c1e; --fill: #2c2c2e; --ink: #f2f2f7; --ink-2: #98989f; --ink-3: #8e8e93;
+    --line: #38383a; --tint: #f2f2f7; --on-tint: #000000; --soon: #f2a65a; --done: #6cc28e; --info: #6f9bd0; --warn: #e58a7f;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #000000; --surface: #1c1c1e; --fill: #2c2c2e; --ink: #f2f2f7; --ink-2: #98989f; --ink-3: #8e8e93;
+  --line: #38383a; --tint: #f2f2f7; --on-tint: #000000; --soon: #f2a65a; --done: #6cc28e; --info: #6f9bd0; --warn: #e58a7f;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; border-radius: 4px; }
+code { font-family: var(--mono); font-size: 0.86em; background: var(--fill); padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere; }
+strong { font-weight: 600; }
+h1, h2, h3 { text-wrap: balance; }
+.layout { display: grid; grid-template-columns: 252px minmax(0, 1fr); gap: 40px; max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+.side { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; padding: 32px 0; display: flex; flex-direction: column; gap: 20px; }
+.brand { font: 700 15px/1.2 var(--serif); }
+.brand span { display: block; font: 400 13px/1.4 var(--sans); color: var(--ink-2); margin-top: 2px; }
+.overall { background: var(--surface); border-radius: var(--r); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.overall b { font: 700 17px/1.2 var(--serif); color: var(--ink); }
+.toc { display: flex; flex-direction: column; gap: 1px; }
+.toc-label { font-size: 12px; font-weight: 600; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; margin: 6px 0 6px 10px; }
+.toc a { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 9px; text-decoration: none; font-size: 14px; line-height: 1.3; color: var(--ink-2); }
+.toc a:hover { background: var(--surface); color: var(--ink); }
+.toc a.active { background: var(--surface); color: var(--ink); font-weight: 600; }
+.toc-n { width: 20px; text-align: right; color: var(--ink-3); font-size: 13px; flex: none; font-variant-numeric: tabular-nums; }
+.theme { align-self: flex-start; background: none; border: 0; color: var(--ink-3); font: 13px var(--sans); cursor: pointer; padding: 4px 10px; }
+.theme:hover { color: var(--ink); }
+main { padding: 48px 0 120px; display: flex; flex-direction: column; gap: 48px; min-width: 0; }
+.eyebrow { font-size: 13px; color: var(--ink-2); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.eyebrow .pill { background: var(--surface); border-radius: 99px; padding: 3px 10px; font-weight: 600; color: var(--ink); }
+h1 { font: 700 44px/1.08 var(--serif); letter-spacing: -0.6px; margin: 12px 0 14px; }
+.goal { font-size: 19px; line-height: 1.5; max-width: 66ch; margin: 0; }
+.meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-top: 24px; }
+.meta div { background: var(--surface); border-radius: var(--r); padding: 14px 16px; font-size: 14px; line-height: 1.5; }
+.meta b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin-bottom: 4px; }
+.stats { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 20px; font-size: 14px; color: var(--ink-2); }
+.stats b { font: 700 20px var(--serif); color: var(--ink); margin-right: 4px; font-variant-numeric: tabular-nums; }
+section > h2 { font: 700 26px/1.2 var(--serif); margin: 0 0 6px; letter-spacing: -0.2px; }
+section > h3.sub { font: 700 19px/1.3 var(--serif); margin: 22px 0 8px; }
+.lede { color: var(--ink-2); margin: 0 0 16px; max-width: 66ch; }
+.decisions { background: var(--surface); border-radius: var(--r); padding: 6px 0; border-left: 4px solid var(--soon); }
+.decisions.agreed { border-left-color: var(--done); }
+.decisions ul { list-style: none; margin: 0; padding: 0; }
+.decision { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; padding: 12px 18px; }
+.decision + .decision { border-top: 1px solid var(--line); }
+.dec-name { font-weight: 600; }
+.dec-id { font: 700 13px var(--serif); color: var(--ink-3); margin-right: 6px; }
+.dec-text { color: var(--ink-2); font-size: 15px; max-width: 70ch; }
+.dec-text strong { color: var(--ink); }
+.trefs { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; flex: none; max-width: 180px; }
+.tref { flex: none; font-size: 13px; font-weight: 600; text-decoration: none; background: var(--fill); padding: 2px 9px; border-radius: 99px; white-space: nowrap; }
+.tref:hover { background: var(--tint); color: var(--on-tint); }
+.card { background: var(--surface); border-radius: var(--r); padding: 6px 20px; }
+.card ul, .card ol { margin: 0; padding: 0; list-style: none; }
+.card > ul > li, .card > ol > li { padding: 11px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.card > ul > li:first-child, .card > ol > li:first-child { border-top: 0; }
+.card li ul { list-style: disc; padding-left: 20px; margin: 6px 0 0; }
+.card li ul li { padding: 2px 0; border: 0; color: var(--ink-2); }
+.card li ul li strong { color: var(--ink); }
+.numbered { counter-reset: f; }
+.numbered > li { counter-increment: f; display: grid; grid-template-columns: 28px 1fr; gap: 6px; }
+.numbered > li::before { content: counter(f); font: 700 17px/1.4 var(--serif); color: var(--soon); }
+table.md { border-collapse: collapse; width: 100%; font-size: 14px; background: var(--surface); border-radius: var(--r); overflow: hidden; }
+table.md th, table.md td { text-align: left; vertical-align: top; padding: 10px 14px; border-top: 1px solid var(--line); }
+table.md th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); border-top: 0; }
+table.md td:first-child { font-weight: 600; white-space: nowrap; }
+.chip { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; vertical-align: 1px; white-space: nowrap; }
+.chip.mine { color: var(--soon); background: color-mix(in srgb, var(--soon) 13%, transparent); }
+.chip.agreed { color: var(--done); background: color-mix(in srgb, var(--done) 13%, transparent); }
+.chip.route { color: var(--info); background: color-mix(in srgb, var(--info) 13%, transparent); font-family: var(--mono); font-weight: 500; }
+.callout { background: var(--surface); border-radius: var(--r); padding: 14px 18px; border-left: 4px solid var(--warn); font-size: 15px; margin-top: 12px; }
+.callout b:first-child { display: block; margin-bottom: 4px; }
+.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.col { background: var(--surface); border-radius: var(--r); padding: 14px 16px; font-size: 14px; }
+.col h3 { font: 600 12px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin: 0 0 8px; }
+.col ul { margin: 0; padding-left: 16px; } .col li { margin: 5px 0; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; gap: 0; padding: 0 16px; }
+  .side { position: static; height: auto; padding: 24px 0 0; }
+  .toc { display: none; }
+  h1 { font-size: 34px; }
+  .cols { grid-template-columns: 1fr; }
+  .decision { flex-direction: column; gap: 8px; }
+  .trefs { justify-content: flex-start; max-width: none; }
+}
+pre { background: var(--surface); border-radius: 10px; padding: 12px 14px; overflow-x: auto; font: 13px/1.5 var(--mono); margin: 8px 0; }
+.task { background: var(--surface); border-radius: var(--r); padding: 18px 22px; }
+.task h3 { font: 700 19px/1.3 var(--serif); margin: 0 0 10px; }
+.task h4 { font: 600 12px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin: 16px 0 6px; }
+.task ul { margin: 0; padding-left: 20px; } .task li { margin: 4px 0; font-size: 15px; }
+.steps { list-style: none; padding-left: 0 !important; }
+.steps li::before { content: "☐ "; color: var(--ink-3); }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="side" aria-label="Sections">
+    <div class="brand">FinanceOS<span>Plan · Transactions search and filters</span></div>
+    <div class="overall"><span>Status</span><b>Plan written</b><span>Next: your OK and an execution choice</span></div>
+    <nav class="toc" aria-label="Sections">
+      <div class="toc-label">Overview</div>
+      <a href="#constraints"><span class="toc-n"></span><span>Global constraints</span></a>
+      <a href="#focus"><span class="toc-n"></span><span>Review focus</span></a>
+      <a href="#files"><span class="toc-n"></span><span>File map</span></a>
+      <div class="toc-label">Tasks</div>
+      <a href="#t1"><span class="toc-n">1</span><span>Search and All Time in the rules</span></a>
+      <a href="#t2"><span class="toc-n">2</span><span>Search service and API</span></a>
+      <a href="#t3"><span class="toc-n">3</span><span>Shared glass filter frame</span></a>
+      <a href="#t4"><span class="toc-n">4</span><span>Date chips with All Time</span></a>
+      <a href="#t5"><span class="toc-n">5</span><span>Header filter to ui</span></a>
+      <a href="#t6"><span class="toc-n">6</span><span>Query hook and options</span></a>
+      <a href="#t7"><span class="toc-n">7</span><span>The page</span></a>
+      <a href="#t8"><span class="toc-n">8</span><span>Verify</span></a>
+    </nav>
+    <button class="theme" type="button" id="theme">◐ Light / dark</button>
+  </aside>
+  <main>
+    <header>
+      <div class="eyebrow"><span class="pill">Plan</span><span>Written 2026-12-12</span><span>·</span><span>8 tasks · not started</span></div>
+      <h1>Transactions search and filters: implementation plan</h1>
+      <p class="goal"><b>For agentic workers:</b> use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to carry this out task by task. Load the <code>principal-engineer</code> skill before writing code. Steps are ☐ checkboxes.</p>
+      <div class="meta">
+        <div><b>Goal</b>On All Transactions, add a search box that looks across all of your history, quick date chips that include All Time, a round Filters button that opens a frosted-glass panel, and checklist filters in the Category and Account column headers. Analytics' filter panel moves onto the same glass frame.</div>
+        <div><b>Architecture</b>The filter rules stay in <code>filterWhere</code>/<code>matchesTags</code>, which gain <code>q</code>. A new <code>searchTransactions</code> service returns the rows plus a summary and per-list counts, and the route stays thin. All filter state lives in the URL behind one hook, <code>useTransactionQuery</code>. The panel frame, funnel button, section and chip row become shared <code>ui</code> components used by both pages.</div>
+        <div><b>Spec</b><code>docs/superpowers/specs/2026-12-11-transactions-search-design.html</code> · <a href="https://claude.ai/artifact/VeW1q7QhqFfSRA6WdCrJhc">artifact</a>. Mock: <code>~/Documents/FinanceOS-design-archive/design-mocks/transactions-search.html</code> · <a href="https://claude.ai/artifact/ApLfUJc9rCp9j8swSvcg9z">artifact</a>.</div>
+      </div>
+      <div class="stats"><span><b>8</b>tasks</span><span>Next.js 14 · React 19 · Prisma/SQLite · Tailwind · Vitest · Testing Library</span></div>
+    </header>
+
+    <section id="constraints">
+      <h2>Global constraints</h2>
+      <div class="card"><ul>
+        <li><b>Starts after PR #58 merges.</b> Branch <code>feat/transactions-search</code> builds on #58's <code>DEFAULT_DATE_PRESET</code> and <code>FilterRibbon defaultPreset</code>. Task 1 begins with <code>git fetch &amp;&amp; git rebase origin/main</code>. If #58 isn't merged yet, stop and ask.</li>
+        <li>Copy, verbatim: "Search transactions" · "All Time" · "Filters" · "Clear all" · "Done" · "Uncategorized" · "(closed)" · "All transactions" · "{n} results · {out} out · {in} in" · "No transactions match" · "Clear search and filters" · "Clear search" (✕ button label).</li>
+        <li>Search applies 300ms after typing stops. Keystrokes use <code>router.replace</code>; chips, ticks and clears use <code>router.push</code>.</li>
+        <li>Popover body max height 470px. Open animation 420ms <code>cubic-bezier(.2,.9,.25,1.12)</code>, scaling from the funnel button's centre. Under <code>prefers-reduced-motion</code>, opacity only.</li>
+        <li>Glass, dark theme: fill <code>rgba(30,29,27,.68)</code>, border <code>rgba(255,255,255,.09)</code>, sheen <code>rgba(255,255,255,.03)</code>, <code>backdrop-filter: blur(26px) saturate(130%)</code>. Light theme uses the same recipe on a light fill (builder's values). These are CSS variables in <code>src/app/globals.css</code>, not one-off colours.</li>
+        <li>Vendor-neutral names. Amounts green in / red out wherever amounts are coloured.</li>
+        <li>Dev server on a spare port (<code>PORT=3107 npm run dev</code>). Never <code>npm run build</code> while the production server is up.</li>
+        <li>Each task ends with <code>npm run lint:fix</code>, <code>npm run typecheck</code>, and a commit ending <code>Co-Authored-By: Claude Opus 5.5 &lt;noreply@anthropic.com&gt;</code>.</li>
+      </ul></div>
+    </section>
+
+    <section id="focus">
+      <h2>Review focus</h2>
+      <p class="lede">Inputs the spec implies but doesn't spell out. Each has a test in the owning task.</p>
+      <div class="card"><ol class="numbered">
+        <li><div><b>A search containing <code>%</code> or <code>_</code></b> ("50%", "car_wash") matches those characters literally, not as wildcards. (Task 2)</div></li>
+        <li><div><b>Amounts typed as people type them</b> ("$43", "1,284.37", "-43.2") match. Not-quite-numbers ("43.205", "4.3.2") are searched as text only. (Task 1)</div></li>
+        <li><div><b>A search of only spaces</b> counts as no search: no <code>q</code>, and no switch to All Time. (Tasks 1 and 6)</div></li>
+        <li><div><b>Searching while on a Custom range</b>, then clearing, returns to Custom with the same From/To dates. (Task 6)</div></li>
+        <li><div><b>Rows on a foreign-currency account</b> count toward the results totals in base currency. (Task 2)</div></li>
+      </ol></div>
+    </section>
+
+    <section id="files">
+      <h2>File map</h2>
+      <table class="md">
+        <tr><th>File</th><th>Change</th></tr>
+        <tr><td><code>src/lib/types.ts</code>, <code>src/lib/filters.ts</code></td><td><code>all-time</code> preset; <code>FilterParams.q</code></td></tr>
+        <tr><td><code>src/lib/transaction-filters.ts</code></td><td><code>parseAmountQuery</code>, <code>searchWhere</code>; <code>filterWhere</code> adds <code>q</code></td></tr>
+        <tr><td><code>src/lib/transaction-rows.ts</code></td><td><code>netAmount</code> (shared with the table)</td></tr>
+        <tr><td><code>src/lib/transaction-search.ts</code> (new)</td><td><code>searchTransactions</code>: rows, summary, counts</td></tr>
+        <tr><td><code>src/app/api/transactions/route.ts</code></td><td>GET delegates to <code>searchTransactions</code></td></tr>
+        <tr><td><code>src/components/ui/filter-popover.tsx</code> (new)</td><td><code>FilterPopover</code>, <code>FilterSection</code></td></tr>
+        <tr><td><code>src/components/ui/filter-button.tsx</code> (new)</td><td>Round funnel with badge</td></tr>
+        <tr><td><code>src/components/ui/filter-chip-row.tsx</code> (new)</td><td><code>ChipRow</code></td></tr>
+        <tr><td><code>src/components/analytics/{filter-panel,filter-chips,category-picker}.tsx</code>, <code>src/app/(routes)/analytics/page.tsx</code></td><td>Move onto the shared frame; picker takes <code>asideFor</code></td></tr>
+        <tr><td><code>src/components/date-chips.tsx</code> (new), <code>src/components/filter-ribbon.tsx</code></td><td>Shared chips with All Time</td></tr>
+        <tr><td><code>src/components/investments/header-filter.tsx</code> → <code>src/components/ui/header-filter.tsx</code></td><td>Moved; gains <code>menu</code></td></tr>
+        <tr><td><code>src/components/transactions/use-transaction-query.ts</code> (new)</td><td>URL state, debounce, remembered chip</td></tr>
+        <tr><td><code>src/components/transactions/filter-options.ts</code> (new)</td><td><code>accountOptions</code>, <code>groupCounts</code></td></tr>
+        <tr><td><code>src/components/transactions/{transaction-search-bar,transaction-filters}.tsx</code> (new)</td><td>The bar; the Transactions panel</td></tr>
+        <tr><td><code>src/components/transactions/transaction-table.tsx</code></td><td>Header filter slots, highlight, <code>netAmount</code></td></tr>
+        <tr><td><code>src/app/(routes)/transactions/page.tsx</code></td><td>Uses all of the above; ribbon removed</td></tr>
+        <tr><td><code>src/app/globals.css</code></td><td>Glass variables, both themes</td></tr>
+      </table>
+    </section>
+
+    <section id="t1"><div class="task">
+      <h3>Task 1 · Search and All Time in the filter rules</h3>
+      <h4>Files</h4><ul>
+        <li>Modify: <code>src/lib/types.ts</code>, <code>src/lib/filters.ts</code>, <code>src/lib/transaction-filters.ts</code></li>
+        <li>Test: <code>tests/unit/lib/filters.test.ts</code>, <code>tests/unit/lib/transaction-filters.test.ts</code> (new)</li>
+      </ul>
+      <h4>Interfaces</h4><ul>
+        <li>Produces: <code>DateRangePreset</code> gains <code>'all-time'</code>. <code>FilterParams.q?: string</code>. <code>parseAmountQuery(q: string): { min: number; max: number } | null</code> (absolute amount, min inclusive, max exclusive). <code>searchWhere(q: string): Prisma.TransactionWhereInput</code>. <code>filterWhere</code> adds <code>AND: [searchWhere(q)]</code> when <code>q</code> is set, leaving its other keys as they are (<code>loadPeriodTransactions</code> reads <code>accountId.in</code>).</li>
+      </ul>
+      <ul class="steps">
+        <li><b>Rebase</b> onto <code>origin/main</code> (see constraints). Run <code>npx vitest run tests/unit/lib/filters.test.ts</code> and expect PASS.</li>
+        <li><b>Failing tests</b>, <code>transaction-filters.test.ts</code>:
+          <ul>
+            <li><code>'parses amounts as people type them'</code>: <code>'43'</code> → <code>{min:43,max:44}</code>; <code>'$43.20'</code> and <code>'-43.2'</code> → <code>{min:43.195,max:43.205}</code>; <code>'1,284.37'</code> → <code>{min:1284.365,max:1284.375}</code>.</li>
+            <li><code>'not a number is text only'</code>: <code>'amazon'</code>, <code>'43.205'</code>, <code>'4.3.2'</code> and <code>''</code> → <code>null</code>.</li>
+            <li><code>'search sits beside the Uncategorized OR'</code>: <code>filterWhere({ q: 'amazon', categories: ['uncategorized'] })</code> has <code>OR</code> (the category rule) and <code>AND[0].OR</code> (the search).</li>
+            <li><code>'search matches merchant and note, plus amount when numeric'</code>: <code>searchWhere('43').OR</code> has 4 entries (merchant, note, amount ≥ 43 &lt; 44, amount &gt; −44 ≤ −43). <code>searchWhere('lamp').OR</code> has 2.</li>
+          </ul>
+          <code>filters.test.ts</code>:
+          <ul>
+            <li><code>'resolves all-time'</code>: start <code>1970-01-01T00:00:00.000Z</code>, end = last instant of the current UTC month.</li>
+            <li><code>'reads q trimmed, and blank as none'</code>: <code>q=%20amazon%20</code> → <code>'amazon'</code>; <code>q=%20%20%20</code> → <code>undefined</code>.</li>
+            <li><code>filterSearchParams</code> round-trips <code>q</code>.</li>
+          </ul></li>
+        <li><b>Run</b> both files and expect FAIL.</li>
+        <li><b>Implement.</b> Number pattern after stripping <code>$</code>, <code>,</code>, spaces and one leading <code>+</code>/<code>-</code>: <code>/^\d+(\.\d{1,2})?$/</code>. With cents, use ±0.005 around the value. A whole number spans the dollar, <code>[v, v+1)</code>. Merchant and note use <code>contains</code>, as <code>filterWhere</code> does today.</li>
+        <li><b>Run</b> and expect PASS. <b>Commit</b> <code>feat(filters): search query and an all-time range</code>.</li>
+      </ul>
+    </div></section>
+
+    <section id="t2"><div class="task">
+      <h3>Task 2 · Search service and API</h3>
+      <h4>Files</h4><ul>
+        <li>Create: <code>src/lib/transaction-search.ts</code>. Modify: <code>src/lib/transaction-rows.ts</code>, <code>src/app/api/transactions/route.ts</code>, <code>src/components/transactions/transaction-table.tsx</code> (use <code>netAmount</code>, around line 210)</li>
+        <li>Test: <code>tests/unit/lib/transaction-search.test.ts</code> (new, uses the test DB like <code>tests/unit/lib/analytics.test.ts</code>)</li>
+      </ul>
+      <h4>Interfaces</h4><ul>
+        <li>Consumes: Task 1.</li>
+        <li>Produces: <code>netAmount(tx: { amount: number; isOffset?: boolean; offsetTransactions?: { amount: number }[] }): number</code>, which is <code>amount + Σ offset amounts</code> for a non-offset row with offsets, and <code>amount</code> otherwise. <code>type SearchSummary = { count: number; moneyIn: number; moneyOut: number }</code>. <code>type SearchCounts = { categories: Record&lt;string, number&gt;; accounts: Record&lt;string, number&gt; }</code>. <code>searchTransactions(prisma: PrismaClient, filters: FilterParams, preset: DateRangePreset): Promise&lt;{ transactions: TxRow[]; summary: SearchSummary; counts: SearchCounts }&gt;</code>. The route returns that object as JSON.</li>
+      </ul>
+      <h4>Rules</h4><ul>
+        <li>Every query is: date range from <code>resolveDateRange</code>, <code>isSplitParent: false</code>, and the custom-day string check now in the route, which moves here.</li>
+        <li><b>Shown rows:</b> <code>filterWhere(filters)</code> plus <code>matchesTags</code>, newest first, <code>TX_ROW_INCLUDE</code>.</li>
+        <li><b><code>counts.categories</code>:</b> rows matching <code>filterWhere({ ...filters, categories: undefined })</code> plus tags, keyed by <code>categoryId ?? UNCATEGORIZED</code>. <b><code>counts.accounts</code>:</b> the same with <code>accounts: undefined</code>, keyed by <code>accountId</code>. Select only the fields the counts need.</li>
+        <li><b>Summary:</b> <code>count</code> = number of shown rows. In/out are summed over shown rows that are neither <code>isTransfer</code> nor <code>isOffset</code>, using <code>toBase(netAmount(row), row.account.currency, settings, day)</code> with <code>loadCurrencySettings</code>. Positive nets go to <code>moneyIn</code> and negatives (as positive numbers) to <code>moneyOut</code>, both rounded to cents.</li>
+      </ul>
+      <ul class="steps">
+        <li><b>Failing tests</b>:
+          <ul>
+            <li><code>'finds by merchant, note and amount across all time'</code>: a 2019 row "AMAZON MKTP" (−43.20), a row with note "desk lamp" (−61.89), and one unrelated row. With <code>all-time</code>, <code>q 'amazon'</code> → 1 row, <code>'lamp'</code> → 1 row, <code>'43.20'</code> → 1 row.</li>
+            <li><code>'whole dollars match the dollar, sign ignored'</code>: +43.99, −43.00 and −44.00 rows; <code>q '43'</code> → 2 rows.</li>
+            <li><code>'a % in the search is literal'</code>: merchants "50% OFF" and "500 STORE"; <code>q '50%'</code> → only "50% OFF". If Prisma treats <code>%</code>/<code>_</code> as wildcards in <code>contains</code>, escape them in <code>searchWhere</code>.</li>
+            <li><code>'search combines with Uncategorized'</code>.</li>
+            <li><code>'counts leave out only their own list'</code>: Groceries on accounts A and B, Rent on A. Ticking Groceries gives category counts <code>{Groceries: 2, Rent: 1}</code> and account counts <code>{A: 1, B: 1}</code>.</li>
+            <li><code>'summary nets refunds, leaves out transfers and offsets'</code>: a −100 purchase with a +30 offset row linked, a −500 transfer, and a +1000 income row → <code>moneyOut 70</code>, <code>moneyIn 1000</code>, <code>count 4</code>.</li>
+            <li><code>'summary converts other currencies to base'</code>: a CAD account row with an exchange rate, following the setup in <code>analytics.test.ts</code>'s <code>'handles multi-currency conversions'</code>.</li>
+          </ul></li>
+        <li><b>Run</b> <code>npx vitest run tests/unit/lib/transaction-search.test.ts</code> and expect FAIL.</li>
+        <li><b>Implement</b> the service, <code>netAmount</code> (the table's "Net:" line uses it too), and the route.</li>
+        <li><b>Run</b> the file, then <code>npx vitest run tests/integration/api/transactions.test.ts tests/unit/components/transactions</code>, and expect PASS. <b>Commit</b> <code>feat(transactions): search across fields with counts and totals</code>.</li>
+      </ul>
+    </div></section>
+
+    <section id="t3"><div class="task">
+      <h3>Task 3 · Shared glass filter frame</h3>
+      <h4>Files</h4><ul>
+        <li>Create: <code>src/components/ui/filter-popover.tsx</code>, <code>src/components/ui/filter-button.tsx</code>, <code>src/components/ui/filter-chip-row.tsx</code></li>
+        <li>Modify: <code>src/components/analytics/filter-panel.tsx</code>, <code>filter-chips.tsx</code>, <code>category-picker.tsx</code>, <code>src/app/(routes)/analytics/page.tsx</code> (<code>FunnelIcon</code> and the button around line 370), <code>src/app/globals.css</code></li>
+        <li>Test: <code>tests/unit/components/ui/filter-popover.test.tsx</code> (new). Existing tests that must still pass: <code>tests/unit/components/analytics/filter-panel.test.tsx</code>, <code>tests/unit/components/analytics-page*.test.tsx</code> (update prop names only).</li>
+      </ul>
+      <h4>Interfaces</h4><ul>
+        <li>Produces:
+          <ul>
+            <li><code>FilterPopover({ open, onClose, anchorRef, onClearAll, clearDisabled, children }: { open: boolean; onClose(): void; anchorRef: RefObject&lt;HTMLElement | null&gt;; onClearAll(): void; clearDisabled: boolean; children: ReactNode })</code></li>
+            <li><code>FilterSection</code>: today's private <code>Section</code>, same props, now exported.</li>
+            <li><code>FilterButton({ ref, open, count, onClick }: { ref?: Ref&lt;HTMLButtonElement&gt;; open: boolean; count: number; onClick(): void })</code></li>
+            <li><code>ChipRow({ chips, onClearAll }: { chips: { kind: string; text: string; onClear?: () =&gt; void }[]; onClearAll?: () =&gt; void })</code></li>
+            <li><code>CategoryPicker</code>'s <code>groupTotals</code> prop becomes <code>asideFor(id: string): string</code>. Analytics passes <code>(id) =&gt; fmtMoney(groupTotals[id] ?? 0)</code>.</li>
+            <li><code>FilterPanel</code>'s <code>toggleRef</code> becomes <code>anchorRef</code>.</li>
+          </ul></li>
+      </ul>
+      <h4>Behaviour moved into <code>FilterPopover</code></h4><ul>
+        <li>All of <code>FilterPanel</code>'s current dismiss and focus code moves here unchanged: focus the card on open; Esc closes unless an <code>[aria-modal="true"]</code> element exists; a pointer press outside the card and the anchor closes; Done, ✕ and Esc return focus to the opener. Keep <code>role="dialog"</code>, <code>aria-label="Filters"</code>, <code>aria-modal="false"</code>, and <code>inert</code> while closed.</li>
+        <li>Portalled to <code>document.body</code>, <code>position: fixed</code>. Top = anchor top − 6px, right = <code>innerWidth</code> − anchor right − 6px. Recompute on open and on window resize. Transform origin <code>calc(100% - 26px) 26px</code>. Closed state: scale .125, opacity 0, fully rounded, 6px blur, no pointer events.</li>
+        <li>Header "Filters" with ✕. Body scrolls inside 470px. Footer: "Clear all" (disabled per <code>clearDisabled</code>) and "Done".</li>
+      </ul>
+      <ul class="steps">
+        <li><b>Failing tests</b> (<code>filter-popover.test.tsx</code>):
+          <ul>
+            <li><code>'Esc closes and returns focus to the opener'</code></li>
+            <li><code>'a press outside closes; a press on the anchor does not'</code></li>
+            <li><code>'Done closes'</code></li>
+            <li><code>'is inert while closed'</code></li>
+            <li><code>'Clear all is disabled when clearDisabled'</code></li>
+          </ul></li>
+        <li><b>Run</b> and expect FAIL.</li>
+        <li><b>Implement</b> the three components and the glass variables. Then move <code>FilterPanel</code> onto <code>FilterPopover</code> and <code>FilterSection</code> (deleting its own dismiss code), <code>FilterChips</code> onto <code>ChipRow</code>, and the Analytics page onto <code>FilterButton</code>.</li>
+        <li><b>Run</b> <code>npx vitest run tests/unit/components/ui tests/unit/components/analytics tests/unit/components/analytics-page.test.tsx tests/unit/components/analytics-page-drawer.test.tsx</code> and expect PASS. <b>Commit</b> <code>feat(ui): shared glass filter popover, used by Analytics</code>.</li>
+      </ul>
+    </div></section>
+
+    <section id="t4"><div class="task">
+      <h3>Task 4 · Date chips with All Time</h3>
+      <h4>Files</h4><ul>
+        <li>Create: <code>src/components/date-chips.tsx</code>. Modify: <code>src/components/filter-ribbon.tsx</code></li>
+        <li>Test: <code>tests/unit/components/date-chips.test.tsx</code> (new), <code>tests/unit/components/filter-ribbon.test.tsx</code> (from #58)</li>
+      </ul>
+      <h4>Interfaces</h4><ul>
+        <li>Produces: <code>DateChips({ preset, startDate, endDate, onPick, onCustom }: { preset: DateRangePreset; startDate: string; endDate: string; onPick(p: DateRangePreset): void; onCustom(start: string, end: string): void })</code>. It holds the preset list and the Custom From/To row now in the ribbon. Order: This Month, Last Month, Last 3 Months, Year to Date, Last 12 Months, All Time, Custom Range. <code>FilterRibbon</code> renders it, keeping its URL handling and <code>defaultPreset</code>.</li>
+      </ul>
+      <ul class="steps">
+        <li><b>Failing tests</b>:
+          <ul>
+            <li><code>'shows the seven chips in order'</code></li>
+            <li><code>'picking All Time calls onPick with all-time'</code></li>
+            <li><code>'Custom shows From and To'</code></li>
+            <li>In <code>filter-ribbon.test.tsx</code>: <code>'offers All Time'</code> (clicking pushes <code>preset=all-time</code>). The three existing tests stay as they are.</li>
+          </ul></li>
+        <li><b>Run</b> and expect FAIL. <b>Implement.</b> <b>Run</b> both files and expect PASS. <b>Commit</b> <code>feat(filters): shared date chips with All Time</code>.</li>
+      </ul>
+    </div></section>
+
+    <section id="t5"><div class="task">
+      <h3>Task 5 · Header filter moves to ui and takes custom content</h3>
+      <h4>Files</h4><ul>
+        <li>Move: <code>git mv src/components/investments/header-filter.tsx src/components/ui/header-filter.tsx</code>. Modify: its importer, <code>src/components/investments/activity-list.tsx</code></li>
+        <li>Test: <code>tests/unit/components/ui/header-filter.test.tsx</code> (new)</li>
+      </ul>
+      <h4>Interfaces</h4><ul>
+        <li>Produces: <code>HeaderFilter</code> gains <code>menu?: ReactNode</code>, and <code>options</code> becomes optional (default <code>[]</code>). When <code>menu</code> is given, it replaces the search box and option list. The badge and the Clear / "N selected" footer stay, still driven by <code>selected</code>/<code>onChange</code>. Menu min width 260px in that mode.</li>
+      </ul>
+      <ul class="steps">
+        <li><b>Failing tests</b>:
+          <ul>
+            <li><code>'lists options with counts and ticks them'</code></li>
+            <li><code>'shows custom menu content in place of options'</code></li>
+            <li><code>'Clear empties the selection'</code></li>
+          </ul></li>
+        <li><b>Run</b> and expect FAIL. <b>Implement.</b> <b>Run</b> the file plus <code>npx vitest run tests/unit/components/investments</code> and expect PASS. <b>Commit</b> <code>refactor(ui): header filter shared, with custom menu content</code>.</li>
+      </ul>
+    </div></section>
+
+    <section id="t6"><div class="task">
+      <h3>Task 6 · Query hook and filter options</h3>
+      <h4>Files</h4><ul>
+        <li>Create: <code>src/components/transactions/use-transaction-query.ts</code>, <code>src/components/transactions/filter-options.ts</code></li>
+        <li>Test: <code>tests/unit/components/transactions/use-transaction-query.test.tsx</code>, <code>tests/unit/components/transactions/filter-options.test.ts</code> (new)</li>
+      </ul>
+      <h4>Interfaces</h4><ul>
+        <li>Consumes: <code>DEFAULT_DATE_PRESET</code>, <code>filterSearchParams</code>, <code>FilterParams.q</code>.</li>
+        <li>Produces:
+          <ul>
+            <li><code>type TransactionQuery = { q: string; preset: DateRangePreset; startDate: string; endDate: string; categories: string[]; accounts: string[]; tags: string[] }</code></li>
+            <li><code>useTransactionQuery(): { query: TransactionQuery; searchText: string; setSearchText(text: string): void; clearSearch(): void; pickPreset(p: DateRangePreset): void; setCustom(start: string, end: string): void; setList(list: 'categories' | 'accounts' | 'tags', ids: string[]): void; clearAll(): void; apiParams: URLSearchParams }</code>. <code>clearAll</code> clears search and all three lists in one push. It keeps <code>tab</code> and any other params.</li>
+            <li><code>accountOptions(accounts: { id: string; name: string; isActive: boolean }[], counts: Record&lt;string, number&gt;, selected: string[]): { id: string; name: string; count: number }[]</code>: active accounts, plus inactive ones that are counted or selected (named "{name} (closed)"), sorted by name.</li>
+            <li><code>groupCounts(categories: Category[], counts: Record&lt;string, number&gt;): Record&lt;string, number&gt;</code>: each top-level category's own count plus its children's. Children and <code>UNCATEGORIZED</code> keep their own counts.</li>
+          </ul></li>
+      </ul>
+      <h4>Search rules (spec M2)</h4><ul>
+        <li>The box text updates at once. 300ms later, <code>q</code> is written with <code>replace</code>. Text that trims to empty is no search.</li>
+        <li>When the box goes from no search to a search, the hook remembers the current preset plus <code>startDate</code>/<code>endDate</code>, and the same <code>replace</code> sets <code>preset=all-time</code>.</li>
+        <li><code>clearSearch</code> removes <code>q</code> and pushes the remembered range (or the default, when nothing is remembered, e.g. after a reload).</li>
+        <li><code>pickPreset</code> pushes. While searching, the picked chip becomes the remembered one.</li>
+      </ul>
+      <ul class="steps">
+        <li><b>Failing tests</b>, using a mocked <code>next/navigation</code> with <code>push</code>/<code>replace</code> spies and fake timers:
+          <ul>
+            <li><code>'typing switches to All Time after the pause'</code></li>
+            <li><code>'no URL write before 300ms'</code></li>
+            <li><code>'clearing returns to the remembered chip'</code></li>
+            <li><code>'clearing returns to a Custom range with its dates'</code></li>
+            <li><code>'spaces only is no search'</code></li>
+            <li><code>'a chip picked mid-search becomes the return chip'</code></li>
+            <li><code>'list picks push once and keep tab'</code></li>
+            <li><code>'apiParams carries q, preset and lists'</code></li>
+          </ul>
+          <code>filter-options.test.ts</code>:
+          <ul>
+            <li><code>'closed accounts show when counted or selected'</code></li>
+            <li><code>'group counts add up children'</code></li>
+          </ul></li>
+        <li><b>Run</b> and expect FAIL. <b>Implement.</b> <b>Run</b> and expect PASS. <b>Commit</b> <code>feat(transactions): URL query hook and filter options</code>.</li>
+      </ul>
+    </div></section>
+
+    <section id="t7"><div class="task">
+      <h3>Task 7 · The page: bar, panel, headers, chips, results</h3>
+      <h4>Files</h4><ul>
+        <li>Create: <code>src/components/transactions/transaction-search-bar.tsx</code>, <code>src/components/transactions/transaction-filters.tsx</code></li>
+        <li>Modify: <code>src/components/transactions/transaction-table.tsx</code>, <code>src/app/(routes)/transactions/page.tsx</code></li>
+        <li>Test: <code>tests/unit/components/transactions/transactions-search.test.tsx</code> (new). Update the mocks in <code>tests/unit/components/transactions-page-drawer.test.tsx</code> (drop the <code>FilterRibbon</code> mock; <code>/api/transactions</code> returns <code>{ transactions, summary, counts }</code>).</li>
+      </ul>
+      <h4>Interfaces</h4><ul>
+        <li>Consumes: Tasks 2–6.</li>
+        <li>Produces:
+          <ul>
+            <li><code>TransactionSearchBar({ searchText, onSearchText, onClearSearch, query, onPickPreset, onCustom, filterCount, panelOpen, onTogglePanel, filterButtonRef, inputRef })</code>: the pill search box (<code>aria-label</code> "Search transactions", a <code>/</code> hint when empty, a "Clear search" ✕ otherwise; Esc in the box clears), <code>DateChips</code> centred, and <code>FilterButton</code>.</li>
+            <li><code>TransactionFilters({ open, onClose, anchorRef, query, onList, onClearAll, categories, accounts, tags, categoryCounts })</code>: a <code>FilterPopover</code> with Categories (<code>CategoryPicker</code>, aside = count), Accounts (<code>TickRow</code>, aside = count) and Tags (<code>TickRow</code>) as collapsible <code>FilterSection</code>s. Section summaries use <code>capped</code> names, with category labels from <code>picksFor</code>.</li>
+            <li><code>TransactionTable</code> gains <code>highlight?: string</code> and <code>headerFilters?: { category?: ReactNode; account?: ReactNode }</code>, each rendered in place of its header text.</li>
+          </ul></li>
+      </ul>
+      <h4>Page</h4><ul>
+        <li>The All tab renders the bar, then a <code>ChipRow</code> only when a list has picks ("Category …", "Account …", "Tag …", capped, each ✕ clears its list, plus "Clear all"), then the table card. The <code>FilterRibbon</code> leaves this page, so the other tabs have no bar.</li>
+        <li>Both fetches (<code>loadData</code>, <code>loadLists</code>) use <code>apiParams</code> in place of their copied param building. The page keeps <code>summary</code> and <code>counts</code>.</li>
+        <li>Header filters: Category uses <code>HeaderFilter menu={&lt;CategoryPicker …/&gt;}</code>. Account uses <code>HeaderFilter options={accountOptions(…)}</code>. Both read and write the same lists as the panel.</li>
+        <li>Card title: unfiltered, "All transactions" and the count. With <code>q</code> or any list set, "{n} results · {out} out · {in} in" (<code>fmtMoney</code>).</li>
+        <li>No rows: "No transactions match", and a "Clear search and filters" button that calls <code>clearAll</code>.</li>
+        <li><code>/</code> on the All tab focuses the box, unless focus is in an input, textarea, select or contenteditable, or inside the transaction drawer.</li>
+        <li><code>highlight</code> = <code>query.q</code>. Matches are wrapped case-insensitively in <code>&lt;mark&gt;</code> with an accent tint, in the merchant and the note.</li>
+      </ul>
+      <ul class="steps">
+        <li><b>Failing tests</b> (<code>transactions-search.test.tsx</code>):
+          <ul>
+            <li><code>'a header tick shows in the panel'</code></li>
+            <li><code>'a chip ✕ clears its list'</code></li>
+            <li><code>'results line shows count and totals when filtered'</code>: the API summary <code>{count: 14, moneyOut: 1284.37, moneyIn: 24.99}</code> shows "14 results · $1,284.37 out · $24.99 in".</li>
+            <li><code>'unfiltered shows All transactions and the count'</code></li>
+            <li><code>'no rows offers Clear search and filters'</code></li>
+            <li><code>'/ focuses the search box'</code></li>
+            <li><code>'/ inside an input types normally'</code></li>
+            <li><code>'highlights the match in merchant and note'</code></li>
+            <li><code>'Review and Subscriptions have no bar'</code></li>
+          </ul></li>
+        <li><b>Run</b> and expect FAIL. <b>Implement.</b> <b>Run</b> <code>npx vitest run tests/unit/components/transactions tests/unit/components/transactions-page-drawer.test.tsx</code> and expect PASS. <b>Commit</b> <code>feat(transactions): search bar, glass filters and header filters</code>.</li>
+      </ul>
+    </div></section>
+
+    <section id="t8"><div class="task">
+      <h3>Task 8 · Verify</h3>
+      <ul class="steps">
+        <li><b>Run</b> <code>npm run check</code> and <code>npx vitest run</code>. Expect 0 type errors, 0 lint errors, formatting clean, all tests passing.</li>
+        <li><b>By hand</b> on <code>PORT=3107 npm run dev</code> with real data, in dark and light themes:
+          <ul>
+            <li>Search "amazon": the chip switches to All Time, matches are highlighted, and the results line shows.</li>
+            <li>Tick General Shopping in the header: the panel shows it ticked and a chip appears.</li>
+            <li>Open and close the panel: it grows from the button and the table doesn't move. Check again with reduced motion on.</li>
+            <li>Clear the search: the previous chip comes back.</li>
+            <li>On Analytics, the panel opens as the glass card and its filters still work.</li>
+            <li>The Dashboard shows the All Time chip.</li>
+          </ul>
+          Save screenshots of the Transactions page in both themes.</li>
+        <li><b>Stop</b> the dev server you started.</li>
+      </ul>
+    </div></section>
+  </main>
+</div>
+<script>
+(function () {
+  var btn = document.getElementById('theme');
+  btn.addEventListener('click', function () {
+    var r = document.documentElement;
+    var dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    r.dataset.theme = dark ? 'light' : 'dark';
+  });
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+  var map = {};
+  links.forEach(function (a) { map[a.getAttribute('href').slice(1)] = a; });
+  if (!('IntersectionObserver' in window)) return;
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (a) { a.classList.remove('active'); });
+        var a = map[e.target.id]; if (a) a.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-20% 0px -70% 0px' });
+  document.querySelectorAll('main section[id]').forEach(function (s) { io.observe(s); });
+})();
+</script>
+</body>
+</html>

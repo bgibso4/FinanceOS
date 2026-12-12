@@ -7,6 +7,7 @@ export type DateRangePreset =
   | 'last-3-months'
   | 'ytd'
   | 'last-12-months'
+  | 'all-time'
   | 'custom';
 
 export type FilterParams = {
@@ -15,6 +16,8 @@ export type FilterParams = {
   accounts?: string[];
   categories?: string[];
   merchant?: string;
+  /** Free-text search over merchant, note and amount. */
+  q?: string;
   tags?: string[];
   /** Count rows the user kept out of their monthly numbers; off unless asked. */
   includeOutsideBudget?: boolean;

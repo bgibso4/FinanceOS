@@ -7,10 +7,10 @@ let params = new URLSearchParams('tab=all');
 vi.mock('next/navigation', () => ({
   useSearchParams: () => params,
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => '/transactions',
 }));
 vi.mock('@/lib/cloud-sync', () => ({ triggerSync: vi.fn() }));
 vi.mock('@/components/subscriptions-tab', () => ({ SubscriptionsTab: () => null }));
-vi.mock('@/components/filter-ribbon', () => ({ FilterRibbon: () => null }));
 
 import TransactionsPage from '@/app/(routes)/transactions/page';
 import { DRAWER_PUSH_CLASS } from '@/components/ui/drawer';
@@ -90,7 +90,11 @@ beforeEach(() => {
         : ({ ok: false, status: 404, json: async () => ({}) } as Response);
     }
     if (u === '/api/transactions' || u.startsWith('/api/transactions?')) {
-      return respond({ transactions: txList });
+      return respond({
+        transactions: txList,
+        summary: { count: txList.length, moneyIn: 0, moneyOut: 0 },
+        counts: { categories: {}, accounts: {} },
+      });
     }
     if (/^\/api\/transactions\/[^/]+\/returns$/.test(u)) return respond({ matches: [] });
     if (u === '/api/categories') {
@@ -127,7 +131,7 @@ describe('Transactions page → drawer', () => {
     await openRow('Test Merchant 1');
     expect(screen.getByRole('dialog', { name: 'Test Merchant 1' })).toBeInTheDocument();
     expect(pageRoot()).toHaveClass(DRAWER_PUSH_CLASS);
-    expect(screen.getByRole('columnheader', { name: 'Account' })).toHaveClass('hidden');
+    expect(screen.getByRole('columnheader', { name: /Account/ })).toHaveClass('hidden');
   });
 
   it('no edit modal remains', async () => {

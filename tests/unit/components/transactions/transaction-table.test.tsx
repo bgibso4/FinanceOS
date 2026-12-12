@@ -132,4 +132,16 @@ describe('TransactionTable', () => {
     expect(rowFor('Test Merchant 1')).toHaveTextContent('· Outside budget· Pending');
     expect(rowFor('Test Merchant 2')).not.toHaveTextContent('Pending');
   });
+
+  it('highlight treats regex characters literally', () => {
+    setup({ rows: [{ ...t1, merchant: 'AXB (a.b)', note: 'a.b? no' }], highlight: 'a.b' });
+    const marks = [...document.querySelectorAll('mark')].map((m) => m.textContent);
+    expect(marks).toEqual(['a.b', 'a.b']);
+  });
+
+  it('header filters replace their header text', () => {
+    setup({ headerFilters: { category: <button>Cat filter</button> } });
+    expect(screen.getByRole('columnheader', { name: 'Cat filter' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Account' })).toBeInTheDocument();
+  });
 });

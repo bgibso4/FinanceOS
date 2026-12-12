@@ -5,6 +5,7 @@ import { createRef, useState, type RefObject } from 'react';
 import { FilterPanel } from '@/components/analytics/filter-panel';
 import { FilterChips } from '@/components/analytics/filter-chips';
 import { defaultQuery, type AnalyticsQuery } from '@/lib/analytics-query';
+import { fmtMoney } from '@/lib/currency';
 import { UNCATEGORIZED } from '@/lib/transaction-filters';
 import type { Category } from '@/components/transactions/types';
 
@@ -32,24 +33,26 @@ function setup(
 ) {
   const onChange = vi.fn();
   const onClose = vi.fn();
-  const toggleRef = createRef<HTMLButtonElement>();
+  const anchorRef = createRef<HTMLButtonElement>();
   function Harness() {
     const [query, setQuery] = useState<AnalyticsQuery>({ ...defaultQuery(TODAY), ...initial });
     return (
       <>
-        <button ref={toggleRef} type="button">
+        <button ref={anchorRef} type="button">
           Filters
         </button>
         <p>Page</p>
         <FilterPanel
           open
           accounts={accountList}
+          anchorRef={anchorRef as RefObject<HTMLElement>}
+          asideFor={(id) =>
+            fmtMoney({ food: 512, golf: 80, rent: 1500, [UNCATEGORIZED]: 12 }[id] ?? 0)
+          }
           categories={categoryList}
-          groupTotals={{ food: 512, golf: 80, rent: 1500, [UNCATEGORIZED]: 12 }}
           query={query}
           tags={tagList}
           today={TODAY}
-          toggleRef={toggleRef as RefObject<HTMLElement>}
           onChange={(q) => {
             onChange(q);
             setQuery(q);
@@ -61,7 +64,7 @@ function setup(
   }
   render(<Harness />);
   const last = (): AnalyticsQuery => onChange.mock.calls.at(-1)![0];
-  return { onChange, onClose, toggleRef, last };
+  return { onChange, onClose, anchorRef, last };
 }
 
 const box = (name: string) => screen.getByRole('checkbox', { name: new RegExp(`^${name}`) });
@@ -96,7 +99,7 @@ describe('FilterPanel', () => {
   });
 
   it('doneCloseEscAndOutsideClose', async () => {
-    const { onClose, toggleRef } = setup();
+    const { onClose, anchorRef } = setup();
     await userEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onClose).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole('button', { name: 'Close filters' }));
@@ -106,7 +109,7 @@ describe('FilterPanel', () => {
     fireEvent.pointerDown(screen.getByText('Page'));
     expect(onClose).toHaveBeenCalledTimes(4);
     // The toggle button handles its own click; inside the card is not "outside".
-    fireEvent.pointerDown(toggleRef.current!);
+    fireEvent.pointerDown(anchorRef.current!);
     fireEvent.pointerDown(screen.getByText('Merchant'));
     expect(onClose).toHaveBeenCalledTimes(4);
   });
@@ -300,11 +303,11 @@ describe('FilterPanel', () => {
     const props = {
       accounts,
       categories,
-      groupTotals: {},
+      asideFor: () => fmtMoney(0),
       query: defaultQuery(TODAY),
       tags: [],
       today: TODAY,
-      toggleRef: createRef<HTMLElement>() as RefObject<HTMLElement>,
+      anchorRef: createRef<HTMLElement>() as RefObject<HTMLElement>,
       onChange: vi.fn(),
       onClose: vi.fn(),
     };
@@ -417,10 +420,10 @@ describe('FilterPanel', () => {
       open: true,
       accounts,
       categories,
-      groupTotals: {},
+      asideFor: () => fmtMoney(0),
       tags: [],
       today: TODAY,
-      toggleRef: createRef<HTMLElement>() as RefObject<HTMLElement>,
+      anchorRef: createRef<HTMLElement>() as RefObject<HTMLElement>,
       onChange,
       onClose: vi.fn(),
     };
@@ -456,13 +459,13 @@ describe('FilterPanel', () => {
     render(
       <FilterPanel
         accounts={accounts}
+        anchorRef={createRef<HTMLElement>() as RefObject<HTMLElement>}
+        asideFor={() => fmtMoney(0)}
         categories={categories}
-        groupTotals={{}}
         open={false}
         query={defaultQuery(TODAY)}
         tags={[]}
         today={TODAY}
-        toggleRef={createRef<HTMLElement>() as RefObject<HTMLElement>}
         onChange={vi.fn()}
         onClose={onClose}
       />

@@ -1,5 +1,8 @@
 'use client';
 
+import { FilterSection } from '@/components/ui/filter-popover';
+import { capped } from '@/lib/analytics-query';
+
 export type Ticked = boolean | 'mixed';
 
 type TickRowProps = {
@@ -51,5 +54,43 @@ export function TickRow({ label, checked, onToggle, aside, indent }: TickRowProp
         </small>
       )}
     </button>
+  );
+}
+
+export type TickItem = { id: string; label: string; aside?: string };
+
+const toggled = (list: string[], v: string) =>
+  list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
+
+/** A collapsible panel section of tick rows (accounts, tags), summarised by the picked names. */
+export function TickListSection({
+  title,
+  items,
+  picked,
+  onChange,
+}: {
+  title: string;
+  items: TickItem[];
+  picked: string[];
+  onChange(ids: string[]): void;
+}) {
+  const label = new Map(items.map((i) => [i.id, i.label]));
+  return (
+    <FilterSection
+      collapsible
+      emptySummary={`Any · ${items.length}`}
+      summary={picked.length ? capped(picked.map((id) => label.get(id) ?? id)) : undefined}
+      title={title}
+    >
+      {items.map((i) => (
+        <TickRow
+          key={i.id}
+          aside={i.aside}
+          checked={picked.includes(i.id)}
+          label={i.label}
+          onToggle={() => onChange(toggled(picked, i.id))}
+        />
+      ))}
+    </FilterSection>
   );
 }

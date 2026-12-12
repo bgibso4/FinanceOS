@@ -4,6 +4,7 @@ import { Fragment, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { formatAmountCompact } from '@/lib/currency';
 import { ds } from '@/lib/design-system';
+import { netAmount } from '@/lib/transaction-rows';
 import type { TagDef } from '@/components/tag-input';
 import type { Tx } from './types';
 
@@ -23,15 +24,49 @@ type TableContext = {
   select?: { active: boolean; selected: Set<string>; toggle: (id: string) => void };
   /** Extra lines under a row's merchant, e.g. why an import listed it. */
   annotate?: (tx: Tx) => ReactNode;
+  /** Text marked wherever it appears in the merchant and note, ignoring case. */
+  highlight?: string;
 };
 
 type TransactionTableProps = TableContext & {
   rows: Tx[];
   /** When given, rendered under a heading row per group instead of rows. */
   groups?: { label: string; rows: Tx[] }[];
+  /** Filters shown in place of a column's header text. */
+  headerFilters?: { category?: ReactNode; account?: ReactNode };
 };
 
-export function TransactionTable({ rows, groups, ...context }: TransactionTableProps) {
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** `text` with each case-insensitive occurrence of `term` wrapped in an accent-tinted <mark>. */
+function Highlighted({ text, term }: { text: string; term?: string }) {
+  if (!term) return text;
+  // A capturing split keeps the matches, at the odd indexes.
+  const parts = text.split(new RegExp(`(${escapeRegExp(term)})`, 'gi'));
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 ? (
+          <mark
+            key={i}
+            className="rounded-[2px] bg-[color-mix(in_srgb,var(--accent)_28%,transparent)] px-px text-inherit"
+          >
+            {part}
+          </mark>
+        ) : (
+          part
+        )
+      )}
+    </>
+  );
+}
+
+export function TransactionTable({
+  rows,
+  groups,
+  headerFilters,
+  ...context
+}: TransactionTableProps) {
   const { compact } = context;
   const renderRows = (list: Tx[]) =>
     list.map((tx) => <TransactionRow key={tx.id} tx={tx} {...context} />);
@@ -42,8 +77,12 @@ export function TransactionTable({ rows, groups, ...context }: TransactionTableP
         <tr>
           <th className="px-3 py-2 w-[100px]">Date</th>
           <th className="px-3 py-2">Merchant</th>
-          <th className="px-3 py-2 w-[200px] whitespace-nowrap">Category</th>
-          <th className={cn('px-3 py-2 w-[150px]', compact && 'hidden')}>Account</th>
+          <th className="px-3 py-2 w-[200px] whitespace-nowrap">
+            {headerFilters?.category ?? 'Category'}
+          </th>
+          <th className={cn('px-3 py-2 w-[150px]', compact && 'hidden')}>
+            {headerFilters?.account ?? 'Account'}
+          </th>
           <th className="px-3 py-2 w-[120px] text-right">Amount</th>
           <th className="w-8" />
         </tr>
@@ -78,6 +117,7 @@ function TransactionRow({
   onOpen,
   select,
   annotate,
+  highlight,
 }: TableContext & { tx: Tx }) {
   const selecting = select?.active ?? false;
   const selected = selecting && (select?.selected.has(tx.id) ?? false);
@@ -113,7 +153,7 @@ function TransactionRow({
           {tx.isOffset && <span className="text-[var(--accent)]">↩</span>}
           <div>
             <div className="text-[var(--text-primary)]">
-              {tx.merchant}
+              <Highlighted term={highlight} text={tx.merchant} />
               {tx.isOutsideBudget && (
                 <span className="ml-1.5 text-xs text-[var(--text-muted)]">· Outside budget</span>
               )}
@@ -140,7 +180,9 @@ function TransactionRow({
               </div>
             )}
             {tx.note && (
-              <div className="text-xs text-[var(--text-muted)] mt-0.5 italic">{tx.note}</div>
+              <div className="text-xs text-[var(--text-muted)] mt-0.5 italic">
+                <Highlighted term={highlight} text={tx.note} />
+              </div>
             )}
             {tx.tags && tx.tags.length > 0 && (
               <div className="flex flex-wrap gap-1 mt-1">
@@ -205,13 +247,7 @@ function TransactionRow({
         {formatCurrency(tx.amount, tx.account?.currency, baseCurrency)}
         {!tx.isOffset && tx.offsetTransactions && tx.offsetTransactions.length > 0 && (
           <div className="text-xs text-[var(--text-muted)] font-normal mt-0.5">
-            Net:{' '}
-            {(() => {
-              // Calculate net based on whether linked transactions are same sign or opposite
-              const linkedTotal = tx.offsetTransactions.reduce((sum, r) => sum + r.amount, 0);
-              const netAmount = tx.amount + linkedTotal;
-              return formatCurrency(netAmount, tx.account?.currency, baseCurrency);
-            })()}
+            Net: {formatCurrency(netAmount(tx), tx.account?.currency, baseCurrency)}
           </div>
         )}
       </td>

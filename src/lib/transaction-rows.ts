@@ -44,3 +44,13 @@ export function parseTagsStrict(raw: string | null | undefined): string[] | null
 export function parseTags(raw: string | null | undefined): string[] {
   return parseTagsStrict(raw) ?? [];
 }
+
+/** A row's amount after its offsets (refunds, reimbursements); offsets themselves count as they are. */
+export function netAmount(tx: {
+  amount: number;
+  isOffset?: boolean;
+  offsetTransactions?: { amount: number }[];
+}): number {
+  if (tx.isOffset || !tx.offsetTransactions?.length) return tx.amount;
+  return tx.amount + tx.offsetTransactions.reduce((sum, o) => sum + o.amount, 0);
+}

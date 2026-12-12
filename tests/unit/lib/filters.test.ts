@@ -51,6 +51,13 @@ describe('filters', () => {
       expect(result.endDate.toISOString()).toBe('2024-06-30T23:59:59.999Z');
     });
 
+    it('resolves all-time', () => {
+      const result = resolveDateRange('all-time');
+
+      expect(result.startDate.toISOString()).toBe('1970-01-01T00:00:00.000Z');
+      expect(result.endDate.toISOString()).toBe('2024-06-30T23:59:59.999Z');
+    });
+
     it('resolves last-12-months preset', () => {
       const result = resolveDateRange('last-12-months');
 
@@ -161,12 +168,23 @@ describe('filters', () => {
       );
     });
 
+    it('round-trips q', () => {
+      expect(parseFilters(filterSearchParams({ q: 'amazon' })).q).toBe('amazon');
+    });
+
     it('outsideRoundTrips', () => {
       expect(
         parseFilters(filterSearchParams({ includeOutsideBudget: true })).includeOutsideBudget
       ).toBe(true);
       expect(filterSearchParams({}).has('outside')).toBe(false);
       expect(parseFilters(new URLSearchParams('outside=yes')).includeOutsideBudget).toBe(false);
+    });
+  });
+
+  describe('q', () => {
+    it('reads q trimmed, and blank as none', () => {
+      expect(parseFilters(new URLSearchParams('q=%20amazon%20')).q).toBe('amazon');
+      expect(parseFilters(new URLSearchParams('q=%20%20%20')).q).toBeUndefined();
     });
   });
 });

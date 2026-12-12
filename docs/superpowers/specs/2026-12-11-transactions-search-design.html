@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transactions search and filters</title>
+<meta name="claude:search" content="Design document for search and filters on a personal finance app's transactions page: an all-time search box, date quick chips with All Time, a frosted-glass filter panel that grows out of a round button, and checklist filters in the column headers. It records decisions, approaches, API changes and testing.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f2f2f7; --surface: #ffffff; --fill: #e9e9ee; --ink: #1c1c1e; --ink-2: #6e6e73; --ink-3: #8a8a8e; --line: #d8d8dc;
+  --tint: #1c1c1e; --on-tint: #ffffff; --soon: #ad500e; --done: #2f7d4f; --info: #3f6fa3; --warn: #a3392f;
+  --serif: "Source Serif 4", "New York", ui-serif, Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #000000; --surface: #1c1c1e; --fill: #2c2c2e; --ink: #f2f2f7; --ink-2: #98989f; --ink-3: #8e8e93;
+    --line: #38383a; --tint: #f2f2f7; --on-tint: #000000; --soon: #f2a65a; --done: #6cc28e; --info: #6f9bd0; --warn: #e58a7f;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #000000; --surface: #1c1c1e; --fill: #2c2c2e; --ink: #f2f2f7; --ink-2: #98989f; --ink-3: #8e8e93;
+  --line: #38383a; --tint: #f2f2f7; --on-tint: #000000; --soon: #f2a65a; --done: #6cc28e; --info: #6f9bd0; --warn: #e58a7f;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; border-radius: 4px; }
+code { font-family: var(--mono); font-size: 0.86em; background: var(--fill); padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere; }
+strong { font-weight: 600; }
+h1, h2, h3 { text-wrap: balance; }
+.layout { display: grid; grid-template-columns: 252px minmax(0, 1fr); gap: 40px; max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+.side { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; padding: 32px 0; display: flex; flex-direction: column; gap: 20px; }
+.brand { font: 700 15px/1.2 var(--serif); }
+.brand span { display: block; font: 400 13px/1.4 var(--sans); color: var(--ink-2); margin-top: 2px; }
+.overall { background: var(--surface); border-radius: var(--r); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.overall b { font: 700 17px/1.2 var(--serif); color: var(--ink); }
+.toc { display: flex; flex-direction: column; gap: 1px; }
+.toc-label { font-size: 12px; font-weight: 600; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; margin: 6px 0 6px 10px; }
+.toc a { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 9px; text-decoration: none; font-size: 14px; line-height: 1.3; color: var(--ink-2); }
+.toc a:hover { background: var(--surface); color: var(--ink); }
+.toc a.active { background: var(--surface); color: var(--ink); font-weight: 600; }
+.toc-n { width: 20px; text-align: right; color: var(--ink-3); font-size: 13px; flex: none; font-variant-numeric: tabular-nums; }
+.theme { align-self: flex-start; background: none; border: 0; color: var(--ink-3); font: 13px var(--sans); cursor: pointer; padding: 4px 10px; }
+.theme:hover { color: var(--ink); }
+main { padding: 48px 0 120px; display: flex; flex-direction: column; gap: 48px; min-width: 0; }
+.eyebrow { font-size: 13px; color: var(--ink-2); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.eyebrow .pill { background: var(--surface); border-radius: 99px; padding: 3px 10px; font-weight: 600; color: var(--ink); }
+h1 { font: 700 44px/1.08 var(--serif); letter-spacing: -0.6px; margin: 12px 0 14px; }
+.goal { font-size: 19px; line-height: 1.5; max-width: 66ch; margin: 0; }
+.meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-top: 24px; }
+.meta div { background: var(--surface); border-radius: var(--r); padding: 14px 16px; font-size: 14px; line-height: 1.5; }
+.meta b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin-bottom: 4px; }
+.stats { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 20px; font-size: 14px; color: var(--ink-2); }
+.stats b { font: 700 20px var(--serif); color: var(--ink); margin-right: 4px; font-variant-numeric: tabular-nums; }
+section > h2 { font: 700 26px/1.2 var(--serif); margin: 0 0 6px; letter-spacing: -0.2px; }
+section > h3.sub { font: 700 19px/1.3 var(--serif); margin: 22px 0 8px; }
+.lede { color: var(--ink-2); margin: 0 0 16px; max-width: 66ch; }
+.decisions { background: var(--surface); border-radius: var(--r); padding: 6px 0; border-left: 4px solid var(--soon); }
+.decisions.agreed { border-left-color: var(--done); }
+.decisions ul { list-style: none; margin: 0; padding: 0; }
+.decision { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; padding: 12px 18px; }
+.decision + .decision { border-top: 1px solid var(--line); }
+.dec-name { font-weight: 600; }
+.dec-id { font: 700 13px var(--serif); color: var(--ink-3); margin-right: 6px; }
+.dec-text { color: var(--ink-2); font-size: 15px; max-width: 70ch; }
+.dec-text strong { color: var(--ink); }
+.trefs { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; flex: none; max-width: 180px; }
+.tref { flex: none; font-size: 13px; font-weight: 600; text-decoration: none; background: var(--fill); padding: 2px 9px; border-radius: 99px; white-space: nowrap; }
+.tref:hover { background: var(--tint); color: var(--on-tint); }
+.card { background: var(--surface); border-radius: var(--r); padding: 6px 20px; }
+.card ul, .card ol { margin: 0; padding: 0; list-style: none; }
+.card > ul > li, .card > ol > li { padding: 11px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.card > ul > li:first-child, .card > ol > li:first-child { border-top: 0; }
+.card li ul { list-style: disc; padding-left: 20px; margin: 6px 0 0; }
+.card li ul li { padding: 2px 0; border: 0; color: var(--ink-2); }
+.card li ul li strong { color: var(--ink); }
+.numbered { counter-reset: f; }
+.numbered > li { counter-increment: f; display: grid; grid-template-columns: 28px 1fr; gap: 6px; }
+.numbered > li::before { content: counter(f); font: 700 17px/1.4 var(--serif); color: var(--soon); }
+table.md { border-collapse: collapse; width: 100%; font-size: 14px; background: var(--surface); border-radius: var(--r); overflow: hidden; }
+table.md th, table.md td { text-align: left; vertical-align: top; padding: 10px 14px; border-top: 1px solid var(--line); }
+table.md th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); border-top: 0; }
+table.md td:first-child { font-weight: 600; white-space: nowrap; }
+.chip { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; vertical-align: 1px; white-space: nowrap; }
+.chip.mine { color: var(--soon); background: color-mix(in srgb, var(--soon) 13%, transparent); }
+.chip.agreed { color: var(--done); background: color-mix(in srgb, var(--done) 13%, transparent); }
+.chip.route { color: var(--info); background: color-mix(in srgb, var(--info) 13%, transparent); font-family: var(--mono); font-weight: 500; }
+.callout { background: var(--surface); border-radius: var(--r); padding: 14px 18px; border-left: 4px solid var(--warn); font-size: 15px; margin-top: 12px; }
+.callout b:first-child { display: block; margin-bottom: 4px; }
+.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.col { background: var(--surface); border-radius: var(--r); padding: 14px 16px; font-size: 14px; }
+.col h3 { font: 600 12px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin: 0 0 8px; }
+.col ul { margin: 0; padding-left: 16px; } .col li { margin: 5px 0; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; gap: 0; padding: 0 16px; }
+  .side { position: static; height: auto; padding: 24px 0 0; }
+  .toc { display: none; }
+  h1 { font-size: 34px; }
+  .cols { grid-template-columns: 1fr; }
+  .decision { flex-direction: column; gap: 8px; }
+  .trefs { justify-content: flex-start; max-width: none; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="side" aria-label="Sections">
+    <div class="brand">FinanceOS<span>Design · Transactions search and filters</span></div>
+    <div class="overall"><span>Status</span><b>Mock approved</b><span>Next: your OK on this doc, then the plan</span></div>
+    <nav class="toc" aria-label="Sections">
+      <div class="toc-label">Overview</div>
+      <a href="#mine"><span class="toc-n"></span><span>My calls</span></a>
+      <a href="#agreed"><span class="toc-n"></span><span>Agreed with you</span></a>
+      <a href="#scope"><span class="toc-n"></span><span>Scope</span></a>
+      <a href="#approaches"><span class="toc-n"></span><span>Approaches</span></a>
+      <div class="toc-label">Design</div>
+      <a href="#bar"><span class="toc-n">1</span><span>The bar and search</span></a>
+      <a href="#chips"><span class="toc-n">2</span><span>Date chips and All Time</span></a>
+      <a href="#panel"><span class="toc-n">3</span><span>The shared Filters panel</span></a>
+      <a href="#headers"><span class="toc-n">4</span><span>Column-header filters</span></a>
+      <a href="#active"><span class="toc-n">5</span><span>Active filters and results line</span></a>
+      <a href="#api"><span class="toc-n">6</span><span>The transactions API</span></a>
+      <div class="toc-label">Build</div>
+      <a href="#builder"><span class="toc-n"></span><span>Left to the builder</span></a>
+      <a href="#testing"><span class="toc-n"></span><span>Testing</span></a>
+      <a href="#later"><span class="toc-n"></span><span>Later</span></a>
+    </nav>
+    <button class="theme" type="button" id="theme">◐ Light / dark</button>
+  </aside>
+  <main>
+    <header>
+      <div class="eyebrow"><span class="pill">Design</span><span>Written 2026-12-11</span><span>·</span><span>one page · mock approved · not started</span></div>
+      <h1>Search and filter All Transactions the easy way</h1>
+      <p class="goal">You come to All Transactions to do three things: find one specific transaction, see everything in a category, or see one account's transactions. Today none of that is easy. There's no search box, no category filter, and only single-pick account and tag dropdowns. This adds one slim bar with a <b>search box</b> that looks across all of your history, the <b>date quick chips</b> (with a new All Time), and a round <b>Filters</b> button. The button opens a frosted-glass panel that grows out of it and floats over the table. The <b>Category</b> and <b>Account</b> column headers also open checklists that edit the same filters. The glass panel is shared, so Analytics' filter panel takes on the same look and behaviour.</p>
+      <div class="meta">
+        <div><b>Where</b>Branch <code>feat/transactions-search</code> off <code>main</code>. One PR against <code>main</code>.</div>
+        <div><b>Builds on</b><code>GET /api/transactions</code>, <code>filterWhere</code> / <code>matchesTags</code> (<code>src/lib/transaction-filters.ts</code>), <code>FilterRibbon</code>, Analytics' <code>FilterPanel</code>, <code>CategoryPicker</code>, <code>TickRow</code>, <code>FilterChips</code>, Investments' <code>HeaderFilter</code>, <code>TransactionTable</code>.</div>
+        <div><b>Approved mock</b><code>design-mocks/transactions-search.html</code> · <a href="https://claude.ai/artifact/ApLfUJc9rCp9j8swSvcg9z">artifact</a><br>(in <code>~/Documents/FinanceOS-design-archive/</code>)</div>
+      </div>
+    </header>
+
+    <section id="mine">
+      <h2>My calls</h2>
+      <p class="lede">Decisions I made that you didn't weigh in on directly. Veto any you don't like.</p>
+      <div class="decisions"><ul>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M1</span>Search matches merchant, note and amount <a class="chip mine" href="#bar">§1</a></div><div class="dec-text">Text is matched anywhere in the merchant or the note, ignoring case. A query that reads as a number (<code>43</code>, <code>$43.20</code>, <code>-43.2</code>, <code>1,284.37</code>) also matches the row's own stored amount (not its net), ignoring the sign. With cents it matches to the cent. A whole number matches that dollar, so <code>43</code> finds 43.00 to 43.99. Category and account names aren't searched, because the filters cover those.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M2</span>Typing switches to All Time; clearing goes back <a class="chip mine" href="#chips">§2</a></div><div class="dec-text">The first keystroke in an empty box selects All Time and remembers the chip you were on. Clearing the search (✕, or Esc in the box) returns to that chip. Picking a chip while searching narrows the search to that range and becomes the new chip to return to. The remembered chip lives in page memory, so after a reload mid-search, clearing returns to the default.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M3</span>All Time is a chip everywhere the chips appear <a class="chip mine" href="#chips">§2</a></div><div class="dec-text">The chips become one shared component, so the Dashboard gets All Time too. There, the hero comparisons show "No prior data", because nothing comes before all time.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M4</span>The Dashboard keeps its ribbon <a class="chip mine" href="#chips">§2</a></div><div class="dec-text">Only All Transactions gets the new bar. The Dashboard keeps today's chips plus account and tag dropdowns. Moving it to the Filters button too is in <a href="#later">Later</a>.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M5</span>The bar shows on the All tab only <a class="chip mine" href="#bar">§1</a></div><div class="dec-text">Today the ribbon also shows on Review and Subscriptions, but neither tab reads it (the review queue and subscriptions ignore the date and account params). They get no bar until they're redesigned.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M6</span>Every filter is in the address and applied by the server <a class="chip mine" href="#api">§6</a></div><div class="dec-text"><code>q</code>, <code>preset</code>, <code>startDate</code>/<code>endDate</code>, and repeated <code>category</code>, <code>account</code> and <code>tag</code>. A refresh or a shared link keeps the view, and the rules stay in <code>filterWhere</code>/<code>matchesTags</code>, the same as Analytics. Search keystrokes replace the URL (no history entry per letter). Ticks and chips push one.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M7</span>Counts beside each option <a class="chip mine" href="#api">§6</a></div><div class="dec-text">The category and account lists (header and panel) show how many rows each option has. Tags show no counts, as in the mock. The count respects every filter except that list's own, so with Groceries ticked, Restaurants still shows how many rows it would add. The API returns these counts with the rows.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M8</span>The panel's category list shows counts, not spend <a class="chip mine" href="#panel">§3</a></div><div class="dec-text"><code>CategoryPicker</code> takes what to show beside a group as a prop. Analytics keeps its spend totals, and Transactions shows row counts, matching the header checklist.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M9</span>A results line when anything is filtered <a class="chip mine" href="#active">§5</a></div><div class="dec-text">Unfiltered, the table header reads "All transactions · 412". With a search or a filter it reads "14 results · $1,284.37 out · $24.99 in". The totals are in base currency, computed by the API from the rows shown. Each row counts at its net amount: what the table shows as "Net" for a refunded purchase, its own amount otherwise. Transfers (<code>isTransfer</code>, such as card payments and moves between accounts) and offset rows (<code>isOffset</code>, already counted in their purchase's net) are left out, and so are split parents, as the list already does. Outside-budget rows count, since they're real money in or out. So filtering to one card shows what was bought and refunded on it, not its payments. This deliberately differs from the Dashboard, which shows budget figures.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M10</span>Matches are highlighted <a class="chip mine" href="#bar">§1</a></div><div class="dec-text">The matched text in the merchant and note is marked in a soft accent, as in the mock. Amount matches aren't marked.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M11</span>Analytics' panel moves into the glass card unchanged inside <a class="chip mine" href="#panel">§3</a></div><div class="dec-text">Period, Compared with, Categories, Accounts, Tags, Outside budget and Merchant stay as they are. The full-height right-edge card becomes the floating card under its funnel button, scrolling inside a max height.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M12</span><code>/</code> jumps to search <a class="chip mine" href="#bar">§1</a></div><div class="dec-text">Pressing <code>/</code> anywhere on All Transactions focuses the box, unless you're already typing in a field or the drawer has focus. Esc in the box clears it.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M13</span>The Category header shows the same grouped list as the panel <a class="chip mine" href="#headers">§4</a></div><div class="dec-text">Its popup holds <code>CategoryPicker</code> (groups with their categories indented, as in the mock), not a flat list. Ticking a whole group then writes the group's own id the way the panel does, so the header and the panel can't disagree.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M14</span>Closed accounts appear when they matter <a class="chip mine" href="#headers">§4</a></div><div class="dec-text">The Account lists show active accounts, plus any closed account that has rows in the results or is named in the URL, marked "(closed)". An all-time search can then still be filtered by an old account, and a shared link keeps its chip name.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">M15</span>No paging for now <a class="chip mine" href="#api">§6</a></div><div class="dec-text">Your whole history is about 1,900 rows, which the table draws without trouble, so All Time returns everything, as the list does today. Paging or a virtualized table is in <a href="#later">Later</a>, for when history grows. Nothing gets capped silently.</div></div></li>
+      </ul></div>
+    </section>
+
+    <section id="agreed">
+      <h2>Agreed with you</h2>
+      <div class="decisions agreed"><ul>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A1</span>Three jobs</div><div class="dec-text">Find a specific transaction, see a category's transactions, see one account's transactions.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A2</span>Search looks across all time</div><div class="dec-text">You often don't remember when it happened.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A3</span>Filter from the column headers</div><div class="dec-text">Clicking Category or Account opens a checklist, like Investments → Activity.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A4</span>The quick date chips stay</div><div class="dec-text">In the same slim row as the search box.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A5</span>No dropdown boxes: a Filters button like Analytics</div><div class="dec-text">The account and tag dropdowns go. A round funnel button with a count badge opens the filters.</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A6</span>The panel is a glass overlay that grows out of the button</div><div class="dec-text">It floats over the content, which doesn't move. Frosted glass, with less shine than the first glass mock (approved mock v4).</div></div></li>
+        <li class="decision"><div><div class="dec-name"><span class="dec-id">A7</span>One shared panel, Analytics included</div><div class="dec-text">Approach A: the glass frame is shared, and Analytics' filter panel takes it on too.</div></div></li>
+      </ul></div>
+    </section>
+
+    <section id="scope">
+      <h2>Scope</h2>
+      <div class="cols">
+        <div class="col"><h3>Goals</h3><ul>
+          <li>Find any transaction by a word or an amount, whenever it happened</li>
+          <li>Show only some categories or accounts in two clicks</li>
+          <li>See at a glance what's filtered, and undo it in one click</li>
+          <li>One filter panel that looks and works the same on Transactions and Analytics</li>
+        </ul></div>
+        <div class="col"><h3>Non-goals</h3><ul>
+          <li>Redesigning Review or Subscriptions</li>
+          <li>Saved searches or saved filter sets</li>
+          <li>Amount ranges, or search syntax like <code>&gt;100</code></li>
+          <li>Moving the Dashboard to the Filters button</li>
+          <li>Sorting by column</li>
+        </ul></div>
+        <div class="col"><h3>Anti-goals</h3><ul>
+          <li>A search that silently misses older transactions</li>
+          <li>The header checklist and the panel disagreeing</li>
+          <li>A refetch on every keystroke</li>
+          <li>Two copies of the filter rules, or of the panel's open/close behaviour</li>
+        </ul></div>
+      </div>
+    </section>
+
+    <section id="approaches">
+      <h2>Approaches</h2>
+      <table class="md">
+        <tr><th>Approach</th><th>Trade-off</th><th>Outcome</th></tr>
+        <tr><td>Search bar with filter dropdowns beside it</td><td>Everything visible; busy, and the dropdowns are what you wanted gone</td><td>Rejected (mock A)</td></tr>
+        <tr><td>Search, chips and a Filters button; header checklists too</td><td>Slim row, two ways to the same filters</td><td><strong>Chosen</strong> (A3–A5)</td></tr>
+        <tr><td>Panel as a right-edge card that pushes the page</td><td>Familiar from Analytics; the table jumps sideways</td><td>Rejected (mock v2)</td></tr>
+        <tr><td>Panel as a glass card that grows from the button</td><td>Nothing moves; needs a backdrop blur</td><td><strong>Chosen</strong> (A6)</td></tr>
+        <tr><td>A: one shared glass panel frame, both pages</td><td>One behaviour to maintain; Analytics' panel changes look</td><td><strong>Chosen</strong> (A7)</td></tr>
+        <tr><td>B: new glass panel for Transactions only</td><td>Analytics untouched; two panels that drift apart</td><td>Rejected</td></tr>
+        <tr><td>C: reuse Analytics' panel with sections switched off</td><td>Flags pile onto an already large component; keeps the old look</td><td>Rejected</td></tr>
+        <tr><td>Search inside the selected date range</td><td>Predictable; older matches stay hidden until you widen the range</td><td>Rejected (A2)</td></tr>
+        <tr><td>Load everything and filter in the page</td><td>Instant ticks; duplicates the server's filter rules and grows with history</td><td>Rejected (M6)</td></tr>
+      </table>
+    </section>
+
+    <section id="bar">
+      <h2>1 · The bar and search</h2>
+      <div class="card numbered"><ol class="numbered">
+        <li><div><b>Layout.</b> One row above the table on the All tab (M5): a pill-shaped search box (about 340px), the date chips centred, and the round funnel button at the right. Replaces <code>FilterRibbon</code> on this page. A row of active-filter chips appears under it only when a category, account or tag is ticked (§5).</div></li>
+        <li><div><b>Search box.</b> Placeholder "Search transactions" with a <code>/</code> hint. With text, the hint becomes ✕. The URL's <code>q</code> updates 300ms after typing stops (M6), and the box shows what's in <code>q</code> on load.</div></li>
+        <li><div><b>Matching.</b> As in M1, done by the API (§6).</div></li>
+        <li><div><b>Highlighting.</b> <code>TransactionTable</code> takes an optional <code>highlight</code> string and marks case-insensitive matches in the merchant and note (M10). Nowhere else passes it.</div></li>
+        <li><div><b>Keyboard.</b> As in M12.</div></li>
+      </ol></div>
+    </section>
+
+    <section id="chips">
+      <h2>2 · Date chips and All Time</h2>
+      <div class="card"><ul>
+        <li><b>Shared chips.</b> The preset buttons move out of <code>FilterRibbon</code> into a <code>DateChips</code> component (chips plus the Custom From/To row). <code>FilterRibbon</code> renders it, and so does the new bar. Its <code>defaultPreset</code> behaviour carries over.</li>
+        <li><b>All Time.</b> New preset <code>all-time</code> in <code>DateRangePreset</code>. <code>resolveDateRange</code> returns 1970-01-01 to the end of the current month. Label "All Time", placed between Last 12 Months and Custom (M3).</li>
+        <li><b>With search.</b> As in M2.</li>
+      </ul></div>
+    </section>
+
+    <section id="panel">
+      <h2>3 · The shared Filters panel</h2>
+      <div class="card numbered"><ol class="numbered">
+        <li><div><b>Frame.</b> A new <code>FilterPopover</code> holds what every filter panel shares. It's anchored to its funnel button's top-right corner and floats above the page without moving it. It opens by growing from the button (scale from 88% about the button's centre with a fade, about 240ms, no overshoot; only transform and opacity animate, so the corners never clip mid-grow) and shrinks back faster on close. Under <code>prefers-reduced-motion</code> it just fades. It also takes over the dismiss rules: Done, ✕, Esc, or a press outside (not on the button), with focus returning to the opener. Header "Filters", a body that scrolls within about 470px, and a footer with Clear all and Done.</div></li>
+        <li><div><b>Glass.</b> Translucent warm-dark fill with a backdrop blur, a hairline border, a soft shadow and only a faint top sheen (the approved mock's values: fill ≈ 68% opacity, blur ≈ 26px, sheen ≈ 3%). Light theme gets the same recipe on a light fill. Both go through the design system rather than one-off colours.</div></li>
+        <li><div><b>Funnel button.</b> The round button with its count badge moves out of the Analytics page into a shared <code>FilterButton</code>. Both pages use it.</div></li>
+        <li><div><b>Section.</b> The collapsible <code>Section</code> inside Analytics' <code>FilterPanel</code> moves next to <code>FilterPopover</code>, so both panels' sections look alike.</div></li>
+        <li><div><b>Analytics.</b> <code>FilterPanel</code> keeps its sections and rules and renders them inside <code>FilterPopover</code> (M11). Its own dismiss code goes.</div></li>
+        <li><div><b>Transactions.</b> A new <code>TransactionFilters</code> panel with three collapsible sections. <b>Categories</b> uses <code>CategoryPicker</code> (grouped, with Uncategorized), showing counts (M8). <b>Accounts</b> lists the accounts from M14 as <code>TickRow</code>s. <b>Tags</b> lists tags as <code>TickRow</code>s. Picks apply at once (each one pushes the URL) and never close the panel. The badge shows how many of the three lists have picks.</div></li>
+      </ol></div>
+    </section>
+
+    <section id="headers">
+      <h2>4 · Column-header filters</h2>
+      <div class="card"><ul>
+        <li><b>Which.</b> Category and Account headers get filters. <code>HeaderFilter</code> moves from <code>components/investments</code> to <code>components/ui</code> because two features now use it. Its popup frame (anchoring, portal, close on outside press or scroll) gains an option to hold custom content, so the Category header can show <code>CategoryPicker</code> (M13). Date, Merchant and Amount stay plain.</li>
+        <li><b>Options.</b> Category: grouped as in the panel, plus Uncategorized, with counts from the API (M7, M13). Account: the accounts from M14, with counts. The chips row names a group id by its group's name.</li>
+        <li><b>Same state.</b> Header and panel read and write the same URL params, so a tick in one shows in the other.</li>
+        <li><b>Compact table.</b> When the drawer is open, the Account column hides (as today), and its filter is still reachable from the panel.</li>
+      </ul></div>
+    </section>
+
+    <section id="active">
+      <h2>5 · Active filters and results line</h2>
+      <div class="card"><ul>
+        <li><b>Chips row.</b> One chip per filtered list: "Category General Shopping ✕", "Account Freedom Unlimited ✕", "Tag Trip ✕", with several picks capped as Analytics does ("Groceries, Rent +2"). Then "Clear all". Search and date aren't chips: they show in the box and the chips. The row's look is shared with Analytics' <code>FilterChips</code> by pulling the chip markup into one component.</li>
+        <li><b>Results line.</b> As in M9, in the table card's header beside the title.</li>
+        <li><b>Nothing found.</b> "No transactions match" with "Clear search and filters".</li>
+      </ul></div>
+    </section>
+
+    <section id="api">
+      <h2>6 · The transactions API</h2>
+      <div class="card numbered"><ol class="numbered">
+        <li><div><b>Params.</b> <code>parseFilters</code> gains <code>q</code> (trimmed, empty means none). <code>filterWhere</code> turns it into an <code>OR</code> of merchant-contains and note-contains, plus the amount match from M1 as an absolute-value range. It has to combine with the existing Uncategorized <code>OR</code> through <code>AND</code> rather than overwrite it. Analytics ignores <code>q</code> because it never sends it.</div></li>
+        <li><div><b>Response.</b> <code>{ transactions, summary: { count, moneyIn, moneyOut }, counts: { categories: Record&lt;id, n&gt;, accounts: Record&lt;id, n&gt; } }</code>. The two count maps are worked out from the date-and-search rows with every other filter applied except that list's own (M7). Uncategorized counts under <code>UNCATEGORIZED</code>. A category's count is for rows booked on it, and the picker adds children up for a group's count. The totals follow M9 and convert to base currency with the existing currency settings. <code>counts.accounts</code> covers every account with rows in the date-and-search results, which is how the page finds the closed accounts M14 shows.</div></li>
+        <li><div><b>Unchanged callers.</b> <code>refunds-section</code>'s <code>merchant=…&amp;preset=last-12-months</code> query still works. <code>merchant</code> stays a separate param.</div></li>
+      </ol></div>
+    </section>
+
+    <section id="builder">
+      <h2>Left to the builder</h2>
+      <div class="card"><ul>
+        <li>How the counts are computed (one pass over rows in JS, or grouped queries), as long as they follow M7.</li>
+        <li>Where the debounce and the remembered chip live (a small hook is fine).</li>
+        <li>The exact light-theme glass values, within the recipe in §3.</li>
+        <li>How <code>HeaderFilter</code> gets its accent colour on Transactions, if any.</li>
+      </ul></div>
+    </section>
+
+    <section id="testing">
+      <h2>Testing</h2>
+      <div class="card"><ul>
+        <li><b>Unit, API.</b> Search by merchant, by note, and by amount (cents exact, whole dollar range, sign ignored). Search combined with Uncategorized. All Time range. Counts exclude only their own list. Totals in base currency, at net amounts, with transfers, offsets and split parents left out (M9). A grouped category tick in the header and in the panel produces the same URL.</li>
+        <li><b>Unit, components.</b> Typing selects All Time and clearing restores the chip. A header tick and the panel agree. The chips row clears its list. Highlight marks merchant and note. <code>/</code> focuses search. <code>FilterPopover</code> closes on Esc, outside press and Done, but not on its own button.</li>
+        <li><b>Regression.</b> Analytics' existing panel tests still pass inside the new frame. Dashboard's ribbon behaves as before, plus All Time.</li>
+        <li><b>By hand.</b> On a dev server with real data, in both themes: search "amazon", tick a category in the header and see it in the panel, open and close the panel with motion on and off.</li>
+      </ul></div>
+    </section>
+
+    <section id="later">
+      <h2>Later</h2>
+      <div class="card"><ul>
+        <li><b>Dashboard on the Filters button</b>, replacing its dropdowns (M4).</li>
+        <li><b>Review queue and Subscriptions redesign</b>, which you flagged as the bigger next pieces of work.</li>
+        <li><b>Amount ranges and sort by column</b>, if search and filters leave gaps.</li>
+        <li><b>Paging or a virtualized table</b> once All Time gets slow to draw (M15).</li>
+      </ul></div>
+    </section>
+  </main>
+</div>
+<script>
+(function () {
+  var btn = document.getElementById('theme');
+  btn.addEventListener('click', function () {
+    var r = document.documentElement;
+    var dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    r.dataset.theme = dark ? 'light' : 'dark';
+  });
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+  var map = {};
+  links.forEach(function (a) { map[a.getAttribute('href').slice(1)] = a; });
+  if (!('IntersectionObserver' in window)) return;
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (a) { a.classList.remove('active'); });
+        var a = map[e.target.id]; if (a) a.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-20% 0px -70% 0px' });
+  document.querySelectorAll('main section[id]').forEach(function (s) { io.observe(s); });
+})();
+</script>
+</body>
+</html>
