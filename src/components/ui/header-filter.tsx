@@ -71,7 +71,7 @@ export function HeaderFilter({
       <button
         aria-expanded={open}
         aria-label={`Filter ${label}`}
-        className={`-mx-1 inline-flex items-center gap-1.5 rounded-[5px] px-1 uppercase hover:bg-[var(--bg-elevated)] hover:text-[var(--text-secondary)] ${
+        className={`-mx-1 inline-flex items-center gap-1.5 rounded-[5px] px-1 [text-transform:inherit] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-secondary)] ${
           selected.size ? 'text-[var(--accent)]' : ''
         }`}
         type="button"

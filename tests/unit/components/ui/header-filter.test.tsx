@@ -9,6 +9,16 @@ const OPTIONS = [
 ];
 
 describe('HeaderFilter', () => {
+  it("takes its header's casing rather than forcing uppercase", () => {
+    render(
+      <HeaderFilter label="Category" options={OPTIONS} selected={new Set()} onChange={vi.fn()} />
+    );
+    const button = screen.getByRole('button', { name: 'Filter Category' });
+    expect(button).not.toHaveClass('uppercase');
+    // Preflight resets a button's text-transform, so it must inherit explicitly.
+    expect(button).toHaveClass('[text-transform:inherit]');
+  });
+
   it('lists options with counts and ticks them', async () => {
     const onChange = vi.fn();
     render(

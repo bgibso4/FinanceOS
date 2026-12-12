@@ -45,6 +45,8 @@ const amazon: Tx = {
 const coffee: Tx = { ...amazon, id: 't2', merchant: 'Blue Bottle Coffee', note: null };
 
 let txList: Tx[];
+// When set, decides each transactions GET's rows and holds its response until released.
+let txGate: ((url: string) => { rows: Tx[]; wait: Promise<void> }) | null;
 let summary: { count: number; moneyIn: number; moneyOut: number };
 
 const respond = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as Response;
@@ -52,6 +54,7 @@ const respond = (body: unknown) => ({ ok: true, status: 200, json: async () => b
 beforeEach(() => {
   nav.state.params = new URLSearchParams('tab=all');
   txList = [amazon, coffee];
+  txGate = null;
   summary = { count: 2, moneyIn: 0, moneyOut: 49.95 };
   global.fetch = vi.fn(async (url: string | URL | Request) => {
     const u = String(url);
@@ -65,8 +68,10 @@ beforeEach(() => {
       });
     }
     if (u === '/api/transactions' || u.startsWith('/api/transactions?')) {
+      const gate = txGate?.(u);
+      if (gate) await gate.wait;
       return respond({
-        transactions: txList,
+        transactions: gate?.rows ?? txList,
         summary,
         counts: { categories: { c1: 5, c2: 2, c3: 7 }, accounts: { a1: 9 } },
       });
@@ -223,5 +228,37 @@ describe('Transactions search and filters', () => {
       expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull();
       unmount();
     }
+  });
+
+  it('a slower earlier search never replaces the latest results', async () => {
+    await loaded();
+    const releases: Record<string, () => void> = {};
+    txGate = (url) => {
+      const q = new URLSearchParams(url.split('?')[1]).get('q') ?? '';
+      return {
+        rows: q === 'a' ? [coffee] : [amazon],
+        wait: new Promise<void>((r) => (releases[q] = r)),
+      };
+    };
+    await act(async () => nav.go('/transactions?tab=all&q=a&preset=all-time'));
+    await act(async () => nav.go('/transactions?tab=all&q=amazon&preset=all-time'));
+    await act(async () => releases.amazon());
+    await act(async () => releases.a());
+    const table = screen.getByRole('table');
+    expect(within(table).getByText('Marketplace', { exact: false })).toBeInTheDocument();
+    expect(within(table).queryByText('Blue Bottle Coffee')).toBeNull();
+  });
+
+  it('a search refetches only the transactions', async () => {
+    await loaded();
+    const calls = () => vi.mocked(global.fetch).mock.calls.map(([u]) => String(u));
+    const before = calls().length;
+    await act(async () => nav.go('/transactions?tab=all&q=amazon&preset=all-time'));
+    await waitFor(() => expect(calls().length).toBeGreaterThan(before));
+    expect(
+      calls()
+        .slice(before)
+        .every((u) => u.startsWith('/api/transactions?'))
+    ).toBe(true);
   });
 });

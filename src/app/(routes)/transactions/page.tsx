@@ -119,46 +119,52 @@ function TransactionsPageContent() {
     void fetchTrips().then((loaded) => loaded && setTrips(loaded));
   }, []);
 
-  useEffect(() => {
-    loadData();
-  }, [searchParams]);
-
   const transactionsUrl = `/api/transactions?${apiParams}`;
-  const applyTransactions = (data: {
-    transactions?: Tx[];
-    summary?: SearchSummary;
-    counts?: SearchCounts;
-  }) => {
+  // Each transactions fetch takes a number and only the latest fills the table, so a slower
+  // earlier search can't overwrite a newer one.
+  const latestTxRequest = useRef(0);
+
+  const loadTransactions = async () => {
+    const request = ++latestTxRequest.current;
+    const data: { transactions?: Tx[]; summary?: SearchSummary; counts?: SearchCounts } =
+      await fetch(transactionsUrl).then((r) => r.json());
+    if (request !== latestTxRequest.current) return;
     setTransactions(data.transactions ?? []);
     setSummary(data.summary ?? null);
     setCounts(data.counts ?? { categories: {}, accounts: {} });
   };
 
-  const loadData = async () => {
-    const [queueData, txData, catData, accData, settingsData, tagsData] = await Promise.all([
-      fetch('/api/review-queue').then((r) => r.json()),
-      fetch(transactionsUrl).then((r) => r.json()),
+  const loadQueue = async () => {
+    setQueue(await fetch('/api/review-queue').then((r) => r.json()));
+  };
+
+  // The reference lists load once; the query only changes which transactions are shown.
+  const loadReferences = async () => {
+    const [catData, accData, settingsData, tagsData] = await Promise.all([
       fetch('/api/categories').then((r) => r.json()),
       fetch('/api/accounts').then((r) => r.json()),
       fetch('/api/settings').then((r) => r.json()),
       fetch('/api/tags').then((r) => r.json()),
     ]);
-
-    setQueue(queueData);
-    applyTransactions(txData);
     setCategories(catData.categories ?? []);
     setAccounts(accData.accounts ?? []);
     setUserSettings(settingsData.settings ?? null);
     setAvailableTags(tagsData.tags ?? []);
   };
 
+  useEffect(() => {
+    void loadQueue();
+    void loadReferences();
+  }, []);
+
+  useEffect(() => {
+    void loadTransactions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the URL is the query
+  }, [transactionsUrl]);
+
+  // After a change: the rows and the review queue, which the change may have moved.
   const loadLists = async () => {
-    const [queueData, txData] = await Promise.all([
-      fetch('/api/review-queue').then((r) => r.json()),
-      fetch(transactionsUrl).then((r) => r.json()),
-    ]);
-    setQueue(queueData);
-    applyTransactions(txData);
+    await Promise.all([loadQueue(), loadTransactions()]);
   };
 
   const setPendingCategory = (transactionId: string, categoryId: string) => {
