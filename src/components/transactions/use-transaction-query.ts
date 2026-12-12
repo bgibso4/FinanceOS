@@ -103,13 +103,15 @@ export function useTransactionQuery() {
     timer.current = undefined;
     const trimmed = text.trim();
     const current = latest.current.query;
-    if (trimmed === current.q) return;
     if (!trimmed) {
-      write(restoreRange, 'replace');
+      if (current.q) write(restoreRange, 'replace');
+      else remembered.current = null;
       return;
     }
+    if (trimmed === current.q) return;
     write((next) => {
-      if (!current.q) {
+      // A chip picked while this search was pending is already remembered: keep it, not All Time.
+      if (!current.q && !remembered.current) {
         remembered.current = {
           preset: current.preset,
           startDate: current.startDate,
@@ -133,14 +135,22 @@ export function useTransactionQuery() {
     setText('');
     // Nothing applied yet (or nothing typed): the range is untouched, so there is nothing to restore.
     if (latest.current.query.q) write(restoreRange, 'push');
+    else remembered.current = null;
   };
 
+  /** A range picked while searching, or while a search is still pending, is the one to return to. */
   const pickRange = (r: Range) => {
-    if (query.q) remembered.current = r;
+    if (query.q || textRef.current.trim()) remembered.current = r;
     write((next) => setRange(next, r), 'push');
   };
 
-  const pickPreset = (preset: DateRangePreset) => pickRange({ preset, startDate: '', endDate: '' });
+  /** Custom keeps the dates it has; any other chip drops them. */
+  const pickPreset = (preset: DateRangePreset) =>
+    pickRange(
+      preset === 'custom'
+        ? { preset, startDate: query.startDate, endDate: query.endDate }
+        : { preset, startDate: '', endDate: '' }
+    );
 
   const setCustom = (startDate: string, endDate: string) =>
     pickRange({ preset: 'custom', startDate, endDate });
@@ -158,7 +168,10 @@ export function useTransactionQuery() {
     write((next) => {
       Object.values(LIST_PARAM).forEach((p) => next.delete(p));
       if (query.q) restoreRange(next);
-      else next.delete('q');
+      else {
+        next.delete('q');
+        remembered.current = null;
+      }
     }, 'push');
   };
 

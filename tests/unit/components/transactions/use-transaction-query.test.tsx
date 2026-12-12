@@ -239,4 +239,47 @@ describe('useTransactionQuery', () => {
     act(() => result.current.clearSearch());
     expect(lastUrl(push).params.get('preset')).toBe('ytd');
   });
+  it('pressing Custom again keeps its dates', () => {
+    search = 'preset=custom&startDate=2026-01-05&endDate=2026-02-10';
+    const { result } = renderHook(() => useTransactionQuery());
+    act(() => result.current.pickPreset('custom'));
+    const { params } = lastUrl(push);
+    expect(params.get('preset')).toBe('custom');
+    expect(params.get('startDate')).toBe('2026-01-05');
+    expect(params.get('endDate')).toBe('2026-02-10');
+  });
+
+  it('a chip picked while the search is still pending wins over All Time', () => {
+    search = 'preset=ytd';
+    const { result, rerender } = renderHook(() => useTransactionQuery());
+    act(() => result.current.setSearchText('coffee'));
+    act(() => result.current.pickPreset('last-month'));
+    search = lastUrl(push).params.toString();
+    rerender();
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    const searching = lastUrl(replace).params;
+    expect(searching.get('q')).toBe('coffee');
+    expect(searching.get('preset')).toBe('last-month');
+    search = searching.toString();
+    rerender();
+    act(() => result.current.clearSearch());
+    expect(lastUrl(push).params.get('preset')).toBe('last-month');
+  });
+
+  it('a chip picked during a pending search that is then dropped is not kept for the next search', () => {
+    search = 'preset=ytd';
+    const { result, rerender } = renderHook(() => useTransactionQuery());
+    act(() => result.current.setSearchText('c'));
+    act(() => result.current.pickPreset('last-month'));
+    search = lastUrl(push).params.toString();
+    rerender();
+    act(() => result.current.clearSearch());
+    act(() => result.current.setSearchText('coffee'));
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(lastUrl(replace).params.get('preset')).toBe('all-time');
+  });
 });
