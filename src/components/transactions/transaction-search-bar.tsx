@@ -64,9 +64,7 @@ export function TransactionSearchBar({
   useSlashToFocus(inputRef);
 
   return (
-    // The second child is DateChips' strip: `safe center` centres the chips but scrolls from the
-    // first one, not the middle, when they overflow.
-    <div className="flex flex-wrap items-center gap-3 [&>:nth-child(2)]:[justify-content:safe_center]">
+    <div className="flex flex-wrap items-center gap-3">
       <label
         className={`flex h-10 min-w-0 flex-[0_1_340px] items-center gap-2 rounded-full border bg-[var(--bg-card)] px-3.5 ${
           searchText
@@ -128,10 +126,12 @@ export function TransactionSearchBar({
         )}
       </label>
 
+      {/* `safe center` centres the chips but scrolls from the first, not the middle, on overflow. */}
       <DateChips
         endDate={query.endDate}
         preset={query.preset}
         startDate={query.startDate}
+        stripClassName="[justify-content:safe_center]"
         onCustom={onCustom}
         onPick={onPickPreset}
       />

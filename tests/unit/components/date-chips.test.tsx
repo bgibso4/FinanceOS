@@ -48,4 +48,20 @@ describe('DateChips', () => {
     fireEvent.change(to, { target: { value: '2026-03-01' } });
     expect(onCustom).toHaveBeenCalledWith('2026-01-01', '2026-03-01');
   });
+
+  it('stripClassName styles the chip strip', () => {
+    render(
+      <DateChips
+        endDate=""
+        preset="ytd"
+        startDate=""
+        stripClassName="justify-center"
+        onCustom={vi.fn()}
+        onPick={vi.fn()}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'All Time' }).parentElement).toHaveClass(
+      'justify-center'
+    );
+  });
 });

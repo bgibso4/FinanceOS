@@ -17,17 +17,22 @@ export function DateChips({
   endDate,
   onPick,
   onCustom,
+  stripClassName = '',
 }: {
   preset: DateRangePreset;
   startDate: string;
   endDate: string;
   onPick: (preset: DateRangePreset) => void;
   onCustom: (start: string, end: string) => void;
+  /** Extra classes for the chip strip, e.g. how the chips align in it. */
+  stripClassName?: string;
 }) {
   return (
     <>
       {/* min-w-0 + flex-1: the strip shrinks and scrolls in a flex row instead of overflowing it. */}
-      <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto pb-0.5">
+      <div
+        className={`flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto pb-0.5 ${stripClassName}`}
+      >
         {DATE_PRESETS.map((p) => (
           <button
             key={p.id}
@@ -44,8 +49,9 @@ export function DateChips({
       </div>
 
       {preset === 'custom' && (
-        // In a flex-wrap parent this drops to its own full-width line below the other items.
-        <div className="order-last flex basis-full items-center gap-2 mt-2 pt-2 border-t border-[var(--border)]">
+        // In a flex-wrap parent this drops to its own full-width line below the other items; the
+        // parent's gap spaces it from the chips.
+        <div className="order-last flex basis-full items-center gap-2 pt-2 border-t border-[var(--border)]">
           <label className="text-xs text-[var(--text-secondary)] font-medium">From:</label>
           <input
             className={dateInputClass}
