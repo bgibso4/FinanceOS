@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { DEFAULT_DATE_PRESET } from '@/lib/filters';
 import { DateRangePreset } from '@/lib/types';
 
 type Option = { id: string; name: string };
@@ -15,7 +16,12 @@ const presets: { id: DateRangePreset; label: string }[] = [
   { id: 'custom', label: 'Custom Range' },
 ];
 
-export function FilterRibbon() {
+/** `defaultPreset` is the range the page loads when the URL names none. */
+export function FilterRibbon({
+  defaultPreset = DEFAULT_DATE_PRESET,
+}: {
+  defaultPreset?: DateRangePreset;
+}) {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -34,7 +40,7 @@ export function FilterRibbon() {
       .catch(() => {});
   }, []);
 
-  const preset = (params.get('preset') as DateRangePreset) ?? 'last-12-months';
+  const preset = (params.get('preset') as DateRangePreset) ?? defaultPreset;
   const selectedAccount = params.get('account') ?? '';
   const selectedTag = params.get('tag') ?? '';
   const startDate = params.get('startDate') ?? '';
@@ -113,14 +119,14 @@ export function FilterRibbon() {
             )}
 
             {/* Clear Filters */}
-            {(selectedAccount || selectedTag || preset !== 'last-12-months') && (
+            {(selectedAccount || selectedTag || preset !== defaultPreset) && (
               <button
                 className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] px-1.5 py-0.5"
                 onClick={() =>
                   updateParams({
                     account: null,
                     tag: null,
-                    preset: 'last-12-months',
+                    preset: null,
                     startDate: null,
                     endDate: null,
                   })

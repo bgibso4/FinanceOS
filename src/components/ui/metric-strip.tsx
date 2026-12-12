@@ -44,6 +44,11 @@ export function MetricCell({
   );
 }
 
+/** Stands in for a ChangeIndicator when there is nothing to compare against. */
+export function NoComparison({ label = 'No prior data' }: { label?: string }) {
+  return <span className={`text-xs ${ds.text.muted}`}>{label}</span>;
+}
+
 export function ChangeIndicator({
   value,
   format,
@@ -58,7 +63,7 @@ export function ChangeIndicator({
   neutralBelow?: number;
 }) {
   if (Math.abs(value) < neutralBelow) {
-    return <span className={`text-xs ${ds.text.muted}`}>No change</span>;
+    return <NoComparison label="No change" />;
   }
 
   // Zero counts as "up" so a neutralBelow of 0 still reads as a non-negative change.

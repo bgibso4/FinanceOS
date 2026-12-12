@@ -52,3 +52,21 @@ export const utcMonthRange = (year: number, monthIndex: number): { start: Date; 
   start: new Date(Date.UTC(year, monthIndex, 1)),
   end: new Date(Date.UTC(year, monthIndex + 1, 0, 23, 59, 59, 999)),
 });
+
+/** `d` moved `months` calendar months in UTC, its day held to the target month's length. */
+export const shiftUtcMonths = (d: Date, months: number): Date => {
+  const year = d.getUTCFullYear();
+  const month = d.getUTCMonth() + months;
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(
+    Date.UTC(
+      year,
+      month,
+      Math.min(d.getUTCDate(), lastDay),
+      d.getUTCHours(),
+      d.getUTCMinutes(),
+      d.getUTCSeconds(),
+      d.getUTCMilliseconds()
+    )
+  );
+};

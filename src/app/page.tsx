@@ -7,7 +7,12 @@ import { ChartRenderer } from '@/components/chart-renderer';
 import { FilterRibbon } from '@/components/filter-ribbon';
 import { DashboardPayload, ChartSpec } from '@/lib/types';
 import { loadPinned } from '@/lib/pinned';
-import { ChangeIndicator, MetricCell, MetricStrip } from '@/components/ui/metric-strip';
+import {
+  ChangeIndicator,
+  MetricCell,
+  MetricStrip,
+  NoComparison,
+} from '@/components/ui/metric-strip';
 
 const formatCurrency = (amount: number) => {
   return new Intl.NumberFormat('en-US', {
@@ -87,6 +92,9 @@ type BalanceData = {
   totalLiabilities: number;
 };
 
+/** The dashboard opens on a year, not the app-wide default range. */
+const DASHBOARD_PRESET = 'last-12-months';
+
 function DashboardPageContent() {
   const searchParams = useSearchParams();
   const [data, setData] = useState<DashboardPayload | null>(null);
@@ -96,7 +104,7 @@ function DashboardPageContent() {
 
   useEffect(() => {
     const queryParams = new URLSearchParams();
-    const preset = searchParams.get('preset') || 'last-12-months';
+    const preset = searchParams.get('preset') || DASHBOARD_PRESET;
     const account = searchParams.get('account');
     const category = searchParams.get('category');
     const startDate = searchParams.get('startDate');
@@ -126,6 +134,15 @@ function DashboardPageContent() {
     setPinned(pinnedItems.map((p) => p.chartSpec));
   }, [searchParams]);
 
+  const netWorthBaseline = data?.netWorth.baseline ?? null;
+  // Recorded snapshots from the baseline on, ending at today's balance
+  const netWorthSparkline =
+    data && balanceData
+      ? [...(netWorthBaseline ? [netWorthBaseline] : []), ...data.netWorth.points]
+          .map((p) => p.netWorth)
+          .concat(balanceData.netWorth)
+      : [];
+  const covered = data?.netCashflow.prevCovered ?? false;
   const incomeSparkline = data?.incomeVsSpending.map((d) => d.income) ?? [];
   const spendingSparkline = data?.incomeVsSpending.map((d) => d.spending) ?? [];
   const savingsRateSparkline =
@@ -138,20 +155,24 @@ function DashboardPageContent() {
       </div>
 
       <Suspense fallback={<div className="h-12" />}>
-        <FilterRibbon />
+        <FilterRibbon defaultPreset={DASHBOARD_PRESET} />
       </Suspense>
 
       <MetricStrip>
         <MetricCell
           change={
             <div className="mb-4">
-              {balanceData && data && (
-                <ChangeIndicator
-                  format={formatPercent}
-                  neutralBelow={1}
-                  value={calcChange(data.netCashflow.savings, data.netCashflow.prevSavings)}
-                />
-              )}
+              {balanceData &&
+                data &&
+                (netWorthBaseline ? (
+                  <ChangeIndicator
+                    format={formatPercent}
+                    neutralBelow={1}
+                    value={calcChange(balanceData.netWorth, netWorthBaseline.netWorth)}
+                  />
+                ) : (
+                  <NoComparison />
+                ))}
             </div>
           }
           label="Net Worth"
@@ -159,19 +180,22 @@ function DashboardPageContent() {
           valueClassName="text-[var(--accent)]"
         >
           <div className="flex justify-center mt-3.5">
-            <Sparkline color="var(--accent)" data={incomeSparkline} />
+            <Sparkline color="var(--accent)" data={netWorthSparkline} />
           </div>
         </MetricCell>
 
         <MetricCell
           change={
-            data && (
+            data &&
+            (covered ? (
               <ChangeIndicator
                 format={formatPercent}
                 neutralBelow={1}
                 value={calcChange(data.netCashflow.income, data.netCashflow.prevIncome)}
               />
-            )
+            ) : (
+              <NoComparison />
+            ))
           }
           label="Income"
           value={data ? formatCurrency(data.netCashflow.income) : '—'}
@@ -183,14 +207,17 @@ function DashboardPageContent() {
 
         <MetricCell
           change={
-            data && (
+            data &&
+            (covered ? (
               <ChangeIndicator
                 inverted
                 format={formatPercent}
                 neutralBelow={1}
                 value={calcChange(data.netCashflow.spending, data.netCashflow.prevSpending)}
               />
-            )
+            ) : (
+              <NoComparison />
+            ))
           }
           label="Expenses"
           value={data ? formatCurrency(data.netCashflow.spending) : '—'}
@@ -202,13 +229,16 @@ function DashboardPageContent() {
 
         <MetricCell
           change={
-            data && (
+            data &&
+            (covered ? (
               <ChangeIndicator
                 format={(v) => (v * 100).toFixed(1)}
                 suffix="pp"
                 value={data.savingsRate.delta}
               />
-            )
+            ) : (
+              <NoComparison />
+            ))
           }
           label="Savings Rate"
           value={data ? `${(data.savingsRate.rate * 100).toFixed(1)}%` : '—'}

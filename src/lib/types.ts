@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { NetWorthHistory } from './net-worth';
 
 export type DateRangePreset =
   | 'this-month'
@@ -70,6 +71,8 @@ export type DashboardPayload = {
     prevIncome: number;
     prevSpending: number;
     prevSavings: number;
+    /** Whether the data reaches back to the comparison window's first day. */
+    prevCovered: boolean;
   };
   savingsRate: {
     rate: number;
@@ -94,4 +97,5 @@ export type DashboardPayload = {
   trendAlerts: { title: string; description: string; deltaPct: number; deltaAmount: number }[];
   transactionCount: number;
   prevTransactionCount: number;
+  netWorth: NetWorthHistory;
 };
