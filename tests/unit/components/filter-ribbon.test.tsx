@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 let search = '';
+const push = vi.fn();
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(search),
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push }),
   usePathname: () => '/transactions',
 }));
 
@@ -18,6 +19,7 @@ const selectedChip = () =>
 describe('FilterRibbon', () => {
   beforeEach(() => {
     search = '';
+    push.mockClear();
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => ({ json: async () => ({ accounts: [], tags: [] }) }))
@@ -38,5 +40,11 @@ describe('FilterRibbon', () => {
     search = 'preset=ytd';
     render(<FilterRibbon />);
     expect(selectedChip()).toBe('Year to Date');
+  });
+
+  it('offers All Time', () => {
+    render(<FilterRibbon />);
+    fireEvent.click(screen.getByRole('button', { name: 'All Time' }));
+    expect(push).toHaveBeenCalledWith('/transactions?preset=all-time');
   });
 });

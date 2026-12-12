@@ -2,6 +2,26 @@ import { endOfMonth, startOfMonth, subMonths } from 'date-fns';
 import type { DateRange } from './analytics';
 import { DateRangePreset, FilterParams } from './types';
 
+/** Every date preset, in the order the chips show them. */
+export const DATE_PRESETS = [
+  { id: 'this-month', label: 'This Month' },
+  { id: 'last-month', label: 'Last Month' },
+  { id: 'last-3-months', label: 'Last 3 Months' },
+  { id: 'ytd', label: 'Year to Date' },
+  { id: 'last-12-months', label: 'Last 12 Months' },
+  { id: 'all-time', label: 'All Time' },
+  { id: 'custom', label: 'Custom Range' },
+] as const satisfies readonly { id: DateRangePreset; label: string }[];
+
+// Compile-time guard: a DateRangePreset missing from DATE_PRESETS makes this fail to type-check.
+const _allPresetsListed: Exclude<DateRangePreset, (typeof DATE_PRESETS)[number]['id']> extends never
+  ? true
+  : never = true;
+
+export function isDateRangePreset(value: string): value is DateRangePreset {
+  return DATE_PRESETS.some((p) => p.id === value);
+}
+
 /** The range shown when the URL names none. */
 export const DEFAULT_DATE_PRESET: DateRangePreset = 'last-3-months';
 

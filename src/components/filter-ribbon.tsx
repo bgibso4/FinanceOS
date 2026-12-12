@@ -2,19 +2,11 @@
 
 import React, { useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { DateChips } from '@/components/date-chips';
 import { DEFAULT_DATE_PRESET } from '@/lib/filters';
 import { DateRangePreset } from '@/lib/types';
 
 type Option = { id: string; name: string };
-
-const presets: { id: DateRangePreset; label: string }[] = [
-  { id: 'this-month', label: 'This Month' },
-  { id: 'last-month', label: 'Last Month' },
-  { id: 'last-3-months', label: 'Last 3 Months' },
-  { id: 'ytd', label: 'Year to Date' },
-  { id: 'last-12-months', label: 'Last 12 Months' },
-  { id: 'custom', label: 'Custom Range' },
-];
 
 /** `defaultPreset` is the range the page loads when the URL names none. */
 export function FilterRibbon({
@@ -56,35 +48,23 @@ export function FilterRibbon({
   };
 
   const activeFiltersCount = [selectedAccount, selectedTag].filter(Boolean).length;
-  const currentPreset = presets.find((p) => p.id === preset);
 
   return (
     <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg mb-6">
       <div className="px-3 py-2">
         <div className="flex items-center justify-between gap-3">
-          {/* Time Period Pills */}
-          <div className="flex items-center gap-0.5 overflow-x-auto pb-0.5">
-            {presets.map((p) => (
-              <button
-                key={p.id}
-                className={`px-2.5 py-1 text-xs font-medium rounded-full whitespace-nowrap transition-colors ${
-                  preset === p.id
-                    ? 'bg-[var(--text-primary)] text-[var(--bg-base)]'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]'
-                }`}
-                onClick={() => {
-                  if (p.id === 'custom') {
-                    updateParams({ preset: p.id });
-                  } else {
-                    // Clear custom dates when switching to preset
-                    updateParams({ preset: p.id, startDate: null, endDate: null });
-                  }
-                }}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
+          <DateChips
+            endDate={endDate}
+            preset={preset}
+            startDate={startDate}
+            onCustom={(start, end) => updateParams({ startDate: start, endDate: end })}
+            onPick={(p) =>
+              // Clear custom dates when switching to a preset
+              updateParams(
+                p === 'custom' ? { preset: p } : { preset: p, startDate: null, endDate: null }
+              )
+            }
+          />
 
           {/* Filter Toggle + Account Quick Select */}
           <div className="flex items-center gap-1.5">
@@ -137,26 +117,6 @@ export function FilterRibbon({
             )}
           </div>
         </div>
-
-        {/* Custom Date Range Inputs */}
-        {preset === 'custom' && (
-          <div className="flex items-center gap-2 mt-2 pt-2 border-t border-[var(--border)]">
-            <label className="text-xs text-[var(--text-secondary)] font-medium">From:</label>
-            <input
-              className="text-xs border border-[var(--border)] rounded-md px-2 py-1 h-7 bg-[var(--bg-card)] text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
-              type="date"
-              value={startDate}
-              onChange={(e) => updateParams({ startDate: e.target.value })}
-            />
-            <label className="text-xs text-[var(--text-secondary)] font-medium">To:</label>
-            <input
-              className="text-xs border border-[var(--border)] rounded-md px-2 py-1 h-7 bg-[var(--bg-card)] text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
-              type="date"
-              value={endDate}
-              onChange={(e) => updateParams({ endDate: e.target.value })}
-            />
-          </div>
-        )}
       </div>
     </div>
   );

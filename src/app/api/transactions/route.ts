@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
-import { DEFAULT_DATE_PRESET, parseFilters } from '@/lib/filters';
+import { DEFAULT_DATE_PRESET, isDateRangePreset, parseFilters } from '@/lib/filters';
 import { searchTransactions } from '@/lib/transaction-search';
-import type { DateRangePreset } from '@/lib/types';
 import { autoCategorize, normalizeMerchant } from '@/lib/categorization';
 
 const createSchema = z.object({
@@ -16,20 +15,10 @@ const createSchema = z.object({
   tags: z.array(z.string()).optional(),
 });
 
-const PRESETS = new Set<string>([
-  'this-month',
-  'last-month',
-  'last-3-months',
-  'ytd',
-  'last-12-months',
-  'all-time',
-  'custom',
-]);
-
 export async function GET(req: NextRequest) {
   const search = req.nextUrl.searchParams;
   const requested = search.get('preset') ?? '';
-  const preset = PRESETS.has(requested) ? (requested as DateRangePreset) : DEFAULT_DATE_PRESET;
+  const preset = isDateRangePreset(requested) ? requested : DEFAULT_DATE_PRESET;
   return NextResponse.json(await searchTransactions(prisma, parseFilters(search), preset));
 }
 
