@@ -43,6 +43,11 @@ export function resolveDateRange(
         startDate: new Date(Date.UTC(year, month - 11, 1, 0, 0, 0, 0)),
         endDate: new Date(Date.UTC(year, month + 1, 0, 23, 59, 59, 999)),
       };
+    case 'all-time':
+      return {
+        startDate: new Date(Date.UTC(1970, 0, 1, 0, 0, 0, 0)),
+        endDate: new Date(Date.UTC(year, month + 1, 0, 23, 59, 59, 999)),
+      };
     case 'custom':
     default: {
       // For custom date ranges, parse as UTC
@@ -80,6 +85,7 @@ export function parseFilters(searchParams: URLSearchParams): FilterParams {
   const accounts = searchParams.getAll('account');
   const categories = searchParams.getAll('category');
   const merchant = searchParams.get('merchant') ?? undefined;
+  const q = searchParams.get('q')?.trim() || undefined;
   const tags = searchParams.getAll('tag');
 
   return {
@@ -88,6 +94,7 @@ export function parseFilters(searchParams: URLSearchParams): FilterParams {
     accounts: accounts.length ? accounts : undefined,
     categories: categories.length ? categories : undefined,
     merchant,
+    q,
     tags: tags.length ? tags : undefined,
     includeOutsideBudget: searchParams.get('outside') === '1',
   };
@@ -101,6 +108,7 @@ export function filterSearchParams(f: FilterParams): URLSearchParams {
   f.accounts?.forEach((a) => sp.append('account', a));
   f.categories?.forEach((c) => sp.append('category', c));
   if (f.merchant) sp.set('merchant', f.merchant);
+  if (f.q) sp.set('q', f.q);
   f.tags?.forEach((t) => sp.append('tag', t));
   if (f.includeOutsideBudget) sp.set('outside', '1');
   return sp;
