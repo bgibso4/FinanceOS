@@ -131,7 +131,8 @@ export function useTransactionQuery() {
     cancelPending();
     timer.current = undefined;
     setText('');
-    write(restoreRange, 'push');
+    // Nothing applied yet (or nothing typed): the range is untouched, so there is nothing to restore.
+    if (latest.current.query.q) write(restoreRange, 'push');
   };
 
   const pickRange = (r: Range) => {

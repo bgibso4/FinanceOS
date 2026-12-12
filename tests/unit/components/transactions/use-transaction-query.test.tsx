@@ -169,4 +169,74 @@ describe('useTransactionQuery', () => {
     expect(p.getAll('tag')).toEqual(['t1']);
     expect(p.has('tab')).toBe(false);
   });
+
+  it('clearing a pending search leaves the range and history alone', () => {
+    search = 'preset=ytd';
+    const { result } = renderHook(() => useTransactionQuery());
+    act(() => result.current.setSearchText('c'));
+    act(() => result.current.clearSearch());
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    expect(result.current.searchText).toBe('');
+  });
+
+  it('a second keystroke restarts the 300ms timer', () => {
+    const { result } = renderHook(() => useTransactionQuery());
+    act(() => result.current.setSearchText('c'));
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    act(() => result.current.setSearchText('co'));
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(replace).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(lastUrl(replace).params.get('q')).toBe('co');
+  });
+
+  it('emptying the box by typing restores the remembered range', () => {
+    search = 'preset=ytd';
+    const { result, rerender } = renderHook(() => useTransactionQuery());
+    act(() => result.current.setSearchText('coffee'));
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    search = lastUrl(replace).params.toString();
+    rerender();
+    act(() => result.current.setSearchText(''));
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    const { params } = lastUrl(replace);
+    expect(params.has('q')).toBe(false);
+    expect(params.get('preset')).toBe('ytd');
+  });
+
+  it('the remembered range survives refining the query', () => {
+    search = 'preset=ytd';
+    const { result, rerender } = renderHook(() => useTransactionQuery());
+    act(() => result.current.setSearchText('coffee'));
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    search = lastUrl(replace).params.toString();
+    rerender();
+    act(() => result.current.setSearchText('tea'));
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(lastUrl(replace).params.get('q')).toBe('tea');
+    expect(lastUrl(replace).params.get('preset')).toBe('all-time');
+    search = lastUrl(replace).params.toString();
+    rerender();
+    act(() => result.current.clearSearch());
+    expect(lastUrl(push).params.get('preset')).toBe('ytd');
+  });
 });
