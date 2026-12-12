@@ -65,6 +65,13 @@ describe('searchTransactions', () => {
     expect(transactions.map((t) => t.merchant)).toEqual(['50% OFF']);
   });
 
+  it('an _ in the search is literal', async () => {
+    await add({ merchant: 'car_wash' });
+    await add({ merchant: 'carXwash' });
+    const { transactions } = await run({ q: 'car_wash' });
+    expect(transactions.map((t) => t.merchant)).toEqual(['car_wash']);
+  });
+
   it('search combines with Uncategorized', async () => {
     await add({ merchant: 'Shop A' });
     await add({ merchant: 'Shop B', categoryId: 'cat-groceries' });
@@ -78,6 +85,16 @@ describe('searchTransactions', () => {
     await add({ merchant: 'G2', categoryId: 'cat-groceries' }, 'acc-b');
     await add({ merchant: 'R1', categoryId: 'cat-rent' }, 'acc-a');
     const { counts } = await run({ categories: ['cat-groceries'] });
+    expect(counts.categories).toEqual({ 'cat-groceries': 2, 'cat-rent': 1 });
+    expect(counts.accounts).toEqual({ 'acc-a': 1, 'acc-b': 1 });
+  });
+
+  it('counts keep the search in every list', async () => {
+    await add({ merchant: 'Shop G1', categoryId: 'cat-groceries' }, 'acc-a');
+    await add({ merchant: 'Shop G2', categoryId: 'cat-groceries' }, 'acc-b');
+    await add({ merchant: 'Cafe G3', categoryId: 'cat-groceries' }, 'acc-a');
+    await add({ merchant: 'Shop R1', categoryId: 'cat-rent' }, 'acc-a');
+    const { counts } = await run({ q: 'shop', categories: ['cat-groceries'] });
     expect(counts.categories).toEqual({ 'cat-groceries': 2, 'cat-rent': 1 });
     expect(counts.accounts).toEqual({ 'acc-a': 1, 'acc-b': 1 });
   });

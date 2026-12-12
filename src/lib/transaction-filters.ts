@@ -53,6 +53,7 @@ export function matchesSearchText(
  * The SQL part of the shared filter rules: accounts, categories and merchant.
  * Tags live in a JSON string column, so they are checked in JS with matchesTags.
  * SQLite's LIKE ignores ASCII case, so merchant needs no `mode`.
+ * `q` becomes a LIKE too: callers must also apply matchesSearchText so "%" and "_" stay literal.
  */
 export function filterWhere(f: FilterParams): Prisma.TransactionWhereInput {
   const where: Prisma.TransactionWhereInput = {};
