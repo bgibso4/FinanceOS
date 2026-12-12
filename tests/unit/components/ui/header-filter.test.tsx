@@ -1,0 +1,56 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HeaderFilter } from '@/components/ui/header-filter';
+
+const OPTIONS = [
+  { value: 'a', label: 'Groceries', count: 12 },
+  { value: 'b', label: 'Rent', count: 3 },
+];
+
+describe('HeaderFilter', () => {
+  it('lists options with counts and ticks them', async () => {
+    const onChange = vi.fn();
+    render(
+      <HeaderFilter label="Category" options={OPTIONS} selected={new Set()} onChange={onChange} />
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Filter Category' }));
+    expect(screen.getByText('Groceries')).toBeInTheDocument();
+    expect(screen.getByText('12')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: /Rent/ }));
+    expect(onChange).toHaveBeenCalledWith(new Set(['b']));
+  });
+
+  it('shows custom menu content in place of options', async () => {
+    render(
+      <HeaderFilter
+        searchable
+        label="Category"
+        menu={<div>Custom picker</div>}
+        options={OPTIONS}
+        selected={new Set(['a'])}
+        onChange={vi.fn()}
+      />
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Filter Category/ }));
+    expect(screen.getByText('Custom picker')).toBeInTheDocument();
+    expect(screen.queryByText('Groceries')).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/Find a/)).not.toBeInTheDocument();
+    expect(screen.getByText('1 selected')).toBeInTheDocument();
+  });
+
+  it('Clear empties the selection', async () => {
+    const onChange = vi.fn();
+    render(
+      <HeaderFilter
+        label="Category"
+        menu={<div>x</div>}
+        selected={new Set(['a'])}
+        onChange={onChange}
+      />
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Filter Category/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(onChange).toHaveBeenCalledWith(new Set());
+  });
+});

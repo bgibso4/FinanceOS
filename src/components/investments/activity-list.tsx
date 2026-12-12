@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { ActivityItem } from '@/lib/investments/activity';
 import { DetailSection } from './detail-section';
 import { fmtDay, fmtMoney, fmtQty, fmtSignedMoney, signedTone } from './format';
-import { HeaderFilter, type FilterOption } from './header-filter';
+import { HeaderFilter, type FilterOption } from '@/components/ui/header-filter';
 
 const WITH_ACCOUNT =
   'grid grid-cols-[56px_112px_minmax(150px,1.2fr)_minmax(150px,1fr)_84px_96px_110px] gap-3.5';
