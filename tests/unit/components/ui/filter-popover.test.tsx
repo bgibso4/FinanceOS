@@ -1,6 +1,6 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createRef, type RefObject } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FilterPopover } from '@/components/ui/filter-popover';
 
@@ -67,5 +67,44 @@ describe('FilterPopover', () => {
     expect(clear).toBeDisabled();
     await userEvent.click(clear);
     expect(onClearAll).not.toHaveBeenCalled();
+  });
+
+  describe('placement', () => {
+    const innerHeight = window.innerHeight;
+    let anchorTop = 140;
+    beforeEach(() => {
+      anchorTop = 140;
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+        () => ({ top: anchorTop, right: 900, bottom: anchorTop + 32, left: 868 }) as DOMRect
+      );
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+      window.innerHeight = innerHeight;
+    });
+    const body = () => screen.getByText('Body').parentElement!;
+    const card = () => screen.getByRole('dialog', { name: 'Filters' });
+
+    it('caps the body to the room left below the card top, and recomputes on resize', () => {
+      window.innerHeight = 600;
+      setup();
+      // top = 140 - 6; room = 600 - 134 - 14 margin (header and footer measure 0 in jsdom)
+      expect(body().style.maxHeight).toBe('452px');
+      act(() => {
+        window.innerHeight = 1200;
+        window.dispatchEvent(new Event('resize'));
+      });
+      expect(body().style.maxHeight).toBe('470px');
+    });
+
+    it('follows its anchor when the page scrolls', () => {
+      setup();
+      expect(card().style.top).toBe('134px');
+      act(() => {
+        anchorTop = 40;
+        document.dispatchEvent(new Event('scroll'));
+      });
+      expect(card().style.top).toBe('34px');
+    });
   });
 });

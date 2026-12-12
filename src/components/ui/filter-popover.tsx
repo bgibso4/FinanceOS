@@ -14,6 +14,11 @@ import { createPortal } from 'react-dom';
 
 /** Gap between the funnel button and the card's edges. */
 const EDGE_GAP_PX = 6;
+/** The body's tallest, and the room kept between the card and the window's bottom. */
+const BODY_MAX_PX = 470;
+const BOTTOM_MARGIN_PX = 14;
+/** The body never shrinks below this, however short the window. */
+const BODY_MIN_PX = 96;
 
 type FilterPopoverProps = {
   open: boolean;
@@ -38,13 +43,14 @@ export function FilterPopover({
   children,
 }: FilterPopoverProps) {
   const cardRef = useRef<HTMLElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const openerRef = useRef<HTMLElement | null>(null);
   // A portal needs the document, which the server render doesn't have.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  const [place, setPlace] = useState({ top: 0, right: 0 });
+  const [place, setPlace] = useState({ top: 0, right: 0, bodyMax: BODY_MAX_PX });
   // Re-keys the body every time the card opens, so its collapsible sections start closed.
   const [opened, setOpened] = useState(0);
   useEffect(() => {
@@ -53,14 +59,30 @@ export function FilterPopover({
 
   useLayoutEffect(() => {
     if (!open || !mounted) return;
+    // Follows the anchor through resizes and scrolls, and caps the body so Done stays on screen.
     const position = () => {
       const r = anchorRef.current?.getBoundingClientRect();
       if (!r) return;
-      setPlace({ top: r.top - EDGE_GAP_PX, right: window.innerWidth - r.right - EDGE_GAP_PX });
+      const top = r.top - EDGE_GAP_PX;
+      const chrome = (cardRef.current?.offsetHeight ?? 0) - (bodyRef.current?.offsetHeight ?? 0);
+      const room = window.innerHeight - top - chrome - BOTTOM_MARGIN_PX;
+      const next = {
+        top,
+        right: window.innerWidth - r.right - EDGE_GAP_PX,
+        bodyMax: Math.max(BODY_MIN_PX, Math.min(BODY_MAX_PX, room)),
+      };
+      // Scrolling the card's own body lands here too; skip the render when nothing moved.
+      setPlace((p) =>
+        p.top === next.top && p.right === next.right && p.bodyMax === next.bodyMax ? p : next
+      );
     };
     position();
     window.addEventListener('resize', position);
-    return () => window.removeEventListener('resize', position);
+    document.addEventListener('scroll', position, true);
+    return () => {
+      window.removeEventListener('resize', position);
+      document.removeEventListener('scroll', position, true);
+    };
   }, [open, mounted, anchorRef]);
 
   /**
@@ -134,7 +156,7 @@ export function FilterPopover({
         </button>
       </div>
 
-      <div className="max-h-[470px] overflow-y-auto px-5">
+      <div ref={bodyRef} className="overflow-y-auto px-5" style={{ maxHeight: place.bodyMax }}>
         <Fragment key={opened}>{children}</Fragment>
       </div>
 
