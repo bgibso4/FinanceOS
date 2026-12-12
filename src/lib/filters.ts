@@ -2,6 +2,9 @@ import { endOfMonth, startOfMonth, subMonths } from 'date-fns';
 import type { DateRange } from './analytics';
 import { DateRangePreset, FilterParams } from './types';
 
+/** The range shown when the URL names none. */
+export const DEFAULT_DATE_PRESET: DateRangePreset = 'last-3-months';
+
 export function resolveDateRange(
   preset: DateRangePreset,
   start?: string,

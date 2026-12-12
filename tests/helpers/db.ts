@@ -100,6 +100,7 @@ export async function resetTestDb(): Promise<void> {
   await prisma.tag.deleteMany();
   await prisma.category.deleteMany();
   await prisma.monthlySnapshot.deleteMany();
+  await prisma.netWorthSnapshot.deleteMany();
   await prisma.exchangeRate.deleteMany();
   await prisma.priceIndexMonth.deleteMany();
   await prisma.userSettings.deleteMany();

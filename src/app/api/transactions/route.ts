@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
-import { parseFilters, resolveDateRange } from '@/lib/filters';
+import { DEFAULT_DATE_PRESET, parseFilters, resolveDateRange } from '@/lib/filters';
 import { filterWhere, matchesTags } from '@/lib/transaction-filters';
 import { TX_ROW_INCLUDE, toTxRow } from '@/lib/transaction-rows';
 import { autoCategorize, normalizeMerchant } from '@/lib/categorization';
@@ -19,7 +19,7 @@ const createSchema = z.object({
 export async function GET(req: NextRequest) {
   const search = req.nextUrl.searchParams;
   const filters = parseFilters(search);
-  const preset = (search.get('preset') ?? 'last-3-months') as any;
+  const preset = (search.get('preset') ?? DEFAULT_DATE_PRESET) as any;
 
   const { startDate, endDate } = resolveDateRange(preset, filters.startDate, filters.endDate);
 

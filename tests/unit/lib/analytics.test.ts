@@ -7,7 +7,8 @@ import {
   createTransactionData,
 } from '../../helpers/factories';
 import type { PrismaClient } from '@prisma/client';
-import { startOfMonth, endOfMonth, subDays } from 'date-fns';
+import { fixedClock } from '@/lib/clock';
+import { startOfMonth, endOfMonth } from 'date-fns';
 
 describe('analytics', () => {
   let prisma: PrismaClient;
@@ -344,17 +345,14 @@ describe('analytics', () => {
     });
 
     it('calculates month-over-month comparison', async () => {
-      const now = new Date();
-      const thisMonthStart = startOfMonth(now);
-      const thisMonthEnd = endOfMonth(now);
-      // Place the "last month" transaction in the middle of the previous period
-      // to avoid date-boundary issues when months have different lengths.
-      const lastMonthMid = subDays(thisMonthStart, 15);
+      // A finished month, so the whole of the month before is its comparison
+      const thisMonthStart = new Date('2025-03-01T00:00:00Z');
+      const thisMonthEnd = new Date('2025-03-31T23:59:59.999Z');
 
       // Last month: $1000 spending
       await prisma.transaction.create({
         data: createTransactionData('test-account', {
-          date: lastMonthMid,
+          date: new Date('2025-02-14T00:00:00Z'),
           amount: -1000,
           merchant: 'STORE',
           categoryId: 'cat-groceries',
@@ -364,7 +362,7 @@ describe('analytics', () => {
       // This month: $1500 spending (50% increase)
       await prisma.transaction.create({
         data: createTransactionData('test-account', {
-          date: now,
+          date: new Date('2025-03-14T00:00:00Z'),
           amount: -1500,
           merchant: 'STORE',
           categoryId: 'cat-groceries',
@@ -379,6 +377,135 @@ describe('analytics', () => {
       // Check month-over-month for category
       const groceries = result.spendByCategory.find((c) => c.category === 'Groceries');
       expect(groceries?.monthOverMonth).toBeCloseTo(50, 0); // 50% increase
+    });
+
+    it('counts the comparison savings as income less spending', async () => {
+      // The comparison window for March is February; spending is a positive total
+      await prisma.transaction.createMany({
+        data: [
+          createTransactionData('test-account', {
+            date: new Date('2025-02-10T00:00:00Z'),
+            amount: 1000,
+            merchant: 'PAYROLL',
+            categoryId: 'cat-income',
+          }),
+          createTransactionData('test-account', {
+            date: new Date('2025-02-12T00:00:00Z'),
+            amount: -400,
+            merchant: 'STORE',
+            categoryId: 'cat-groceries',
+          }),
+          createTransactionData('test-account', {
+            date: new Date('2025-03-10T00:00:00Z'),
+            amount: 1000,
+            merchant: 'PAYROLL',
+            categoryId: 'cat-income',
+          }),
+          createTransactionData('test-account', {
+            date: new Date('2025-03-12T00:00:00Z'),
+            amount: -500,
+            merchant: 'STORE',
+            categoryId: 'cat-groceries',
+          }),
+        ],
+      });
+
+      const result = await dashboardAnalytics(
+        prisma,
+        {},
+        new Date('2025-03-01T00:00:00Z'),
+        new Date('2025-03-31T23:59:59.999Z')
+      );
+
+      expect(result.netCashflow.prevSavings).toBe(600);
+      // 50% saved now against 60% before
+      expect(result.savingsRate.delta).toBeCloseTo(-0.1, 6);
+    });
+
+    it('compares a window still under way with the same stretch of the month before', async () => {
+      const spend = (date: string, amount: number) =>
+        createTransactionData('test-account', {
+          date: new Date(date),
+          amount,
+          merchant: 'STORE',
+          categoryId: 'cat-groceries',
+        });
+      await prisma.transaction.createMany({
+        data: [
+          spend('2025-02-05T00:00:00Z', -100),
+          // Past the point February had reached by March 10th
+          spend('2025-02-20T00:00:00Z', -999),
+          spend('2025-03-05T00:00:00Z', -200),
+        ],
+      });
+
+      const result = await dashboardAnalytics(
+        prisma,
+        {},
+        new Date('2025-03-01T00:00:00Z'),
+        new Date('2025-03-31T23:59:59.999Z'),
+        undefined,
+        fixedClock('2025-03-10T12:00:00Z')
+      );
+
+      expect(result.netCashflow.spending).toBe(200);
+      expect(result.netCashflow.prevSpending).toBe(100);
+    });
+
+    it('compares whole months with the same number of calendar months before', async () => {
+      const spend = (date: string, amount: number) =>
+        createTransactionData('test-account', {
+          date: new Date(date),
+          amount,
+          merchant: 'STORE',
+          categoryId: 'cat-groceries',
+        });
+      await prisma.transaction.createMany({
+        data: [
+          spend('2024-09-30T00:00:00Z', -999),
+          spend('2024-10-01T00:00:00Z', -100),
+          spend('2024-12-31T00:00:00Z', -50),
+        ],
+      });
+
+      const result = await dashboardAnalytics(
+        prisma,
+        {},
+        new Date('2025-01-01T00:00:00Z'),
+        new Date('2025-03-31T23:59:59.999Z')
+      );
+
+      expect(result.netCashflow.prevSpending).toBe(150);
+    });
+
+    it('says whether the data reaches back to the comparison window', async () => {
+      const march = [
+        new Date('2025-03-01T00:00:00Z'),
+        new Date('2025-03-31T23:59:59.999Z'),
+      ] as const;
+      await prisma.transaction.create({
+        data: createTransactionData('test-account', {
+          date: new Date('2025-02-20T00:00:00Z'),
+          amount: -50,
+          merchant: 'STORE',
+          categoryId: 'cat-groceries',
+        }),
+      });
+
+      // History starts partway through February, so February is not a full comparison
+      const partial = await dashboardAnalytics(prisma, {}, ...march);
+      expect(partial.netCashflow.prevCovered).toBe(false);
+
+      await prisma.transaction.create({
+        data: createTransactionData('test-account', {
+          date: new Date('2025-01-15T00:00:00Z'),
+          amount: -50,
+          merchant: 'STORE',
+          categoryId: 'cat-groceries',
+        }),
+      });
+      const covered = await dashboardAnalytics(prisma, {}, ...march);
+      expect(covered.netCashflow.prevCovered).toBe(true);
     });
 
     it('excludes transfer transactions', async () => {

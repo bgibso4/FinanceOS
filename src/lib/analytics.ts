@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { isAfter, isBefore } from 'date-fns';
-import { utcMonthRange } from './dates';
+import { shiftUtcMonths, utcMonthRange } from './dates';
+import { systemClock, type Clock } from './clock';
 import { FilterParams } from './types';
 import { filterWhere, matchesTags } from './transaction-filters';
 import { parseTags } from './transaction-rows';
@@ -47,6 +48,21 @@ const countedWhere = (accountIds: string[]) => ({
  * are not counted themselves; `returnAmounts` holds, per purchase, the total of its linked
  * returns, wherever in time those returns fall.
  */
+/** The rows a window counts toward cash flow, before the tag and day filters. */
+function periodWhere(filters: FilterParams, startDate: Date, endDate: Date, cashFlowIds: string[]) {
+  const baseWhere = buildWhere(filters, startDate, endDate);
+  return {
+    ...baseWhere,
+    ...(filters.includeOutsideBudget ? {} : { isOutsideBudget: false }),
+    // Intersect any account filter with the cash-flow accounts
+    ...countedWhere(
+      baseWhere.accountId
+        ? (baseWhere.accountId.in as string[]).filter((id) => cashFlowIds.includes(id))
+        : cashFlowIds
+    ),
+  };
+}
+
 async function loadPeriodTransactions(
   prisma: PrismaClient,
   filters: FilterParams,
@@ -54,18 +70,8 @@ async function loadPeriodTransactions(
   endDate: Date,
   cashFlowIds: string[]
 ) {
-  const baseWhere = buildWhere(filters, startDate, endDate);
   const rows = await prisma.transaction.findMany({
-    where: {
-      ...baseWhere,
-      ...(filters.includeOutsideBudget ? {} : { isOutsideBudget: false }),
-      // Intersect any account filter with the cash-flow accounts
-      ...countedWhere(
-        baseWhere.accountId
-          ? (baseWhere.accountId.in as string[]).filter((id) => cashFlowIds.includes(id))
-          : cashFlowIds
-      ),
-    },
+    where: periodWhere(filters, startDate, endDate, cashFlowIds),
     select: {
       id: true,
       date: true,
@@ -289,6 +295,36 @@ async function cashFlowAccountIds(prisma: PrismaClient) {
 
 export type DateRange = { startDate: Date; endDate: Date };
 
+/** Whether a window runs from the first of a month to the last instant of a month. */
+const coversWholeMonths = ({ startDate: s, endDate: e }: DateRange) =>
+  s.getTime() === utcMonthRange(s.getUTCFullYear(), s.getUTCMonth()).start.getTime() &&
+  e.getTime() === utcMonthRange(e.getUTCFullYear(), e.getUTCMonth()).end.getTime();
+
+/**
+ * What a window is compared with: the same stretch one window earlier, cut to the part
+ * of the window that has passed by `now`. Whole-month windows step back calendar months.
+ */
+export function comparisonWindow(window: DateRange, now: Date): DateRange {
+  const { startDate, endDate } = window;
+  const reached = endDate < now ? endDate : now;
+  if (coversWholeMonths(window)) {
+    const months =
+      (endDate.getUTCFullYear() - startDate.getUTCFullYear()) * 12 +
+      endDate.getUTCMonth() -
+      startDate.getUTCMonth() +
+      1;
+    return {
+      startDate: shiftUtcMonths(startDate, -months),
+      endDate: shiftUtcMonths(reached, -months),
+    };
+  }
+  const length = endDate.getTime() - startDate.getTime() + 1;
+  return {
+    startDate: new Date(startDate.getTime() - length),
+    endDate: new Date(reached.getTime() - length),
+  };
+}
+
 /** One day's net spend in one category (null = uncategorized), in base currency. */
 export type DaySpend = { date: string; categoryId: string | null; amount: number };
 
@@ -374,14 +410,15 @@ export async function spendingByTag(prisma: PrismaClient): Promise<Map<string, T
 
 /**
  * The analytics for a period. The comparison is `compare` when given, otherwise the
- * window of the same length just before the period.
+ * `comparisonWindow` of the period.
  */
 export async function dashboardAnalytics(
   prisma: PrismaClient,
   filters: FilterParams,
   startDate: Date,
   endDate: Date,
-  compare?: DateRange
+  compare?: DateRange,
+  clock: Clock = systemClock
 ) {
   const currencySettings = await loadCurrencySettings(prisma);
   const cashFlowIds = await cashFlowAccountIds(prisma);
@@ -397,11 +434,7 @@ export async function dashboardAnalytics(
   const savings = income - spending;
 
   // The filters' day strings name the current period, so they are dropped for the comparison
-  const periodLength = endDate.getTime() - startDate.getTime();
-  const prev = compare ?? {
-    startDate: new Date(startDate.getTime() - periodLength),
-    endDate: new Date(startDate.getTime() - 1),
-  };
+  const prev = compare ?? comparisonWindow({ startDate, endDate }, clock.now());
   const { transactions: prevTransactions, returnAmounts: prevReturnAmounts } =
     await loadPeriodTransactions(
       prisma,
@@ -415,6 +448,13 @@ export async function dashboardAnalytics(
     prevReturnAmounts,
     currencySettings
   );
+  // Without rows on or before the comparison's first day, history starts inside it,
+  // and a change against that partial window would mislead
+  const prevCovered =
+    (await prisma.transaction.findFirst({
+      where: periodWhere(withoutDays(filters), new Date(0), prev.startDate, cashFlowIds),
+      select: { id: true },
+    })) !== null;
 
   const categoryTotals = categoryTotalsOf(transactions, returnAmounts, currencySettings);
   const prevTotals = categoryTotalsOf(prevTransactions, prevReturnAmounts, currencySettings);
@@ -520,8 +560,8 @@ export async function dashboardAnalytics(
 
   const savingsRate = income > 0 ? savings / income : 0;
 
-  // Calculate savings rate delta using the already-fetched previous period data
-  const prevSavings = prevIncome + prevSpending;
+  // Spending totals are positive, so savings is income less spending
+  const prevSavings = prevIncome - prevSpending;
   const prevRate = prevIncome > 0 ? prevSavings / prevIncome : 0;
   const delta = savingsRate - prevRate;
 
@@ -555,7 +595,8 @@ export async function dashboardAnalytics(
       savings,
       prevIncome,
       prevSpending: Math.abs(prevSpending),
-      prevSavings: prevIncome + prevSpending,
+      prevSavings,
+      prevCovered,
     },
     savingsRate: { rate: savingsRate, delta, rollingAvg },
     spendByCategory,
