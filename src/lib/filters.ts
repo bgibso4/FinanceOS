@@ -25,6 +25,9 @@ export function isDateRangePreset(value: string): value is DateRangePreset {
 /** The range shown when the URL names none. */
 export const DEFAULT_DATE_PRESET: DateRangePreset = 'last-3-months';
 
+/** All Transactions' range when its URL names none: a year, so a search starts with context. */
+export const TRANSACTIONS_DATE_PRESET: DateRangePreset = 'last-12-months';
+
 export function resolveDateRange(
   preset: DateRangePreset,
   start?: string,

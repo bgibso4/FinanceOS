@@ -27,6 +27,12 @@ describe('useTransactionQuery', () => {
   });
   afterEach(() => vi.useRealTimers());
 
+  it('opens on the last 12 months when the URL names no range', () => {
+    const { result } = renderHook(() => useTransactionQuery());
+    expect(result.current.query.preset).toBe('last-12-months');
+    expect(result.current.apiParams.get('preset')).toBe('last-12-months');
+  });
+
   it('typing switches to All Time after the pause', () => {
     search = 'preset=ytd&tab=x';
     const { result } = renderHook(() => useTransactionQuery());
@@ -90,7 +96,7 @@ describe('useTransactionQuery', () => {
     const { result } = renderHook(() => useTransactionQuery());
     act(() => result.current.clearSearch());
     const { params } = lastUrl(push);
-    expect(params.get('preset')).toBe('last-3-months');
+    expect(params.get('preset')).toBe('last-12-months');
     expect(params.has('startDate')).toBe(false);
   });
 

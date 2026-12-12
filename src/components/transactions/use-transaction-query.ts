@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
-  DEFAULT_DATE_PRESET,
+  TRANSACTIONS_DATE_PRESET,
   filterSearchParams,
   isDateRangePreset,
   parseFilters,
@@ -45,7 +45,7 @@ export function useTransactionQuery() {
   const presetParam = searchParams.get('preset') ?? '';
   const query: TransactionQuery = {
     q: filters.q ?? '',
-    preset: isDateRangePreset(presetParam) ? presetParam : DEFAULT_DATE_PRESET,
+    preset: isDateRangePreset(presetParam) ? presetParam : TRANSACTIONS_DATE_PRESET,
     startDate: filters.startDate ?? '',
     endDate: filters.endDate ?? '',
     categories: filters.categories ?? [],
@@ -93,7 +93,11 @@ export function useTransactionQuery() {
   };
 
   const restoreRange = (next: URLSearchParams) => {
-    const range = remembered.current ?? { preset: DEFAULT_DATE_PRESET, startDate: '', endDate: '' };
+    const range = remembered.current ?? {
+      preset: TRANSACTIONS_DATE_PRESET,
+      startDate: '',
+      endDate: '',
+    };
     next.delete('q');
     setRange(next, range);
     remembered.current = null;
