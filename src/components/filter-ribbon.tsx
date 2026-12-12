@@ -52,7 +52,7 @@ export function FilterRibbon({
   return (
     <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg mb-6">
       <div className="px-3 py-2">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <DateChips
             endDate={endDate}
             preset={preset}

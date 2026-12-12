@@ -47,4 +47,22 @@ describe('FilterRibbon', () => {
     fireEvent.click(screen.getByRole('button', { name: 'All Time' }));
     expect(push).toHaveBeenCalledWith('/transactions?preset=all-time');
   });
+
+  it('picking Custom Range writes the preset to the URL', () => {
+    render(<FilterRibbon />);
+    fireEvent.click(screen.getByRole('button', { name: 'Custom Range' }));
+    expect(push).toHaveBeenCalledWith('/transactions?preset=custom');
+  });
+
+  it('shows From and To on Custom and writes both dates to the URL', () => {
+    search = 'preset=custom&startDate=2026-01-01&endDate=2026-02-01';
+    render(<FilterRibbon />);
+    expect(screen.getByText('From:')).toBeTruthy();
+    expect(screen.getByText('To:')).toBeTruthy();
+    const [, to] = Array.from(document.querySelectorAll('input[type="date"]'));
+    fireEvent.change(to, { target: { value: '2026-03-01' } });
+    expect(push).toHaveBeenCalledWith(
+      '/transactions?preset=custom&startDate=2026-01-01&endDate=2026-03-01'
+    );
+  });
 });

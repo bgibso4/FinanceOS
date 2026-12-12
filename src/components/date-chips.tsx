@@ -7,7 +7,10 @@ import { DateRangePreset } from '@/lib/types';
 const dateInputClass =
   'text-xs border border-[var(--border)] rounded-md px-2 py-1 h-7 bg-[var(--bg-card)] text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]';
 
-/** The date range chips, plus the From/To row while Custom Range is picked. */
+/**
+ * The date range chips, plus the From/To row while Custom Range is picked. Renders a fragment:
+ * put it in a `flex flex-wrap` row, where the From/To row takes the full width beneath.
+ */
 export function DateChips({
   preset,
   startDate,
@@ -22,8 +25,9 @@ export function DateChips({
   onCustom: (start: string, end: string) => void;
 }) {
   return (
-    <div>
-      <div className="flex items-center gap-0.5 overflow-x-auto pb-0.5">
+    <>
+      {/* min-w-0 + flex-1: the strip shrinks and scrolls in a flex row instead of overflowing it. */}
+      <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto pb-0.5">
         {DATE_PRESETS.map((p) => (
           <button
             key={p.id}
@@ -40,7 +44,8 @@ export function DateChips({
       </div>
 
       {preset === 'custom' && (
-        <div className="flex items-center gap-2 mt-2 pt-2 border-t border-[var(--border)]">
+        // In a flex-wrap parent this drops to its own full-width line below the other items.
+        <div className="order-last flex basis-full items-center gap-2 mt-2 pt-2 border-t border-[var(--border)]">
           <label className="text-xs text-[var(--text-secondary)] font-medium">From:</label>
           <input
             className={dateInputClass}
@@ -57,6 +62,6 @@ export function DateChips({
           />
         </div>
       )}
-    </div>
+    </>
   );
 }
