@@ -13,6 +13,7 @@ const tx: Tx = {
   date: '2026-03-04T00:00:00.000Z',
   merchant: 'Test Merchant',
   amount: -100,
+  currency: 'USD',
   category: { id: 'c1', name: 'Test A' },
   confidenceScore: 1,
   isTransfer: false,

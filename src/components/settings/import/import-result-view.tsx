@@ -71,7 +71,7 @@ function undoText(result: ImportView): string {
 
 /** Why the import listed a row: its badges, then total cost and Splitwise's category. */
 function NoteLine({ note, tx, baseCurrency }: { note: RowNote; tx: Tx; baseCurrency: string }) {
-  const money = (v: number) => formatCurrency(v, tx.account?.currency, baseCurrency);
+  const money = (v: number) => formatCurrency(v, tx.currency, baseCurrency);
   const badges =
     note.flag === 'deleted-check' ? (
       <span className={MUTED_BADGE}>Deleted in Splitwise · check</span>

@@ -17,7 +17,7 @@ interface DayRate {
 export class RateBook {
   private constructor(private readonly byPair: Map<string, DayRate[]>) {}
 
-  static async load(prisma: PrismaClient): Promise<RateBook> {
+  static async load(prisma: Pick<PrismaClient, 'exchangeRate'>): Promise<RateBook> {
     return RateBook.of(await prisma.exchangeRate.findMany());
   }
 

@@ -9,6 +9,7 @@ const tx = (id: string, tags: string[] = []): Tx => ({
   date: '2026-03-04T00:00:00.000Z',
   merchant: `Merchant ${id}`,
   amount: -5,
+  currency: 'USD',
   confidenceScore: 1,
   isTransfer: false,
   tags,

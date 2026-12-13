@@ -124,4 +124,34 @@ describe('searchTransactions', () => {
     const { summary } = await run();
     expect(summary.moneyOut).toBeCloseTo(50, 2);
   });
+
+  it('every row carries its currency, linked rows included, and nets across currencies', async () => {
+    await prisma.account.create({
+      data: createAccountData({ id: 'acc-cad', name: 'CAD', currency: 'CAD' }),
+    });
+    await prisma.exchangeRate.create({
+      data: {
+        fromCurrency: 'CAD',
+        toCurrency: 'USD',
+        date: new Date('2026-01-01T00:00:00.000Z'),
+        rate: 0.75,
+      },
+    });
+    const purchase = await add({ merchant: 'Tickets', amount: -1000 });
+    await add(
+      { merchant: 'Payback', amount: 700, isOffset: true, linkedTransactionId: purchase.id },
+      'acc-cad'
+    );
+
+    const { transactions, summary } = await run();
+    const tickets = transactions.find((t) => t.merchant === 'Tickets')!;
+    const payback = transactions.find((t) => t.merchant === 'Payback')!;
+
+    expect(tickets.currency).toBe('USD');
+    expect(tickets.offsetTransactions[0].currency).toBe('CAD');
+    expect(tickets.net).toBeCloseTo(-475, 2);
+    expect(payback.currency).toBe('CAD');
+    expect(payback.linkedTransaction?.currency).toBe('USD');
+    expect(summary.moneyOut).toBeCloseTo(475, 2);
+  });
 });

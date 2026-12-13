@@ -3,7 +3,7 @@ import { dayOf, withinDays } from './analytics';
 import { loadCurrencySettings, toBase } from './currency';
 import { resolveDateRange } from './filters';
 import { UNCATEGORIZED, filterWhere, matchesSearchText, matchesTags } from './transaction-filters';
-import { TX_ROW_INCLUDE, netAmount, toTxRow, type TxRow } from './transaction-rows';
+import { TX_ROW_INCLUDE, toTxRow, type TxRow } from './transaction-rows';
 import type { DateRangePreset, FilterParams } from './types';
 
 export type SearchSummary = { count: number; moneyIn: number; moneyOut: number };
@@ -50,13 +50,13 @@ export async function searchTransactions(
     loadCurrencySettings(prisma),
   ]);
 
-  const transactions = shown.filter(inRange).map(toTxRow);
+  const transactions = shown.filter(inRange).map((t) => toTxRow(t, currency.rates));
 
   let moneyIn = 0;
   let moneyOut = 0;
   for (const tx of transactions) {
     if (tx.isTransfer || tx.isOffset) continue;
-    const net = toBase(netAmount(tx), tx.account.currency, currency, dayOf(tx.date));
+    const net = toBase(tx.net, tx.currency, currency, dayOf(tx.date));
     if (net > 0) moneyIn += net;
     else moneyOut -= net;
   }

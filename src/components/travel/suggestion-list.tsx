@@ -14,8 +14,8 @@ const GROUPS: { group: SuggestionGroup; heading: string }[] = [
 ];
 
 const money = (s: Suggestion, baseCurrency: string) => {
-  const { amount, account } = s.tx;
-  return `${amount < 0 ? '−' : '+'}${formatAmountCompact(Math.abs(amount), account?.currency ?? baseCurrency, baseCurrency)}`;
+  const { amount, currency } = s.tx;
+  return `${amount < 0 ? '−' : '+'}${formatAmountCompact(Math.abs(amount), currency, baseCurrency)}`;
 };
 
 type SuggestionListProps = {

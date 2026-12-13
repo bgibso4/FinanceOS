@@ -108,12 +108,15 @@ export class TravelTotals {
   async notOnTripTransactions(year: number) {
     const where = await this.looseWhere(year);
     if (!where) return [];
-    const txs = await this.prisma.transaction.findMany({
-      where,
-      orderBy: { date: 'desc' },
-      include: TX_ROW_INCLUDE,
-    });
-    return txs.map(toTxRow);
+    const [txs, { rates }] = await Promise.all([
+      this.prisma.transaction.findMany({
+        where,
+        orderBy: { date: 'desc' },
+        include: TX_ROW_INCLUDE,
+      }),
+      loadCurrencySettings(this.prisma),
+    ]);
+    return txs.map((t) => toTxRow(t, rates));
   }
 
   private async rows(where: object): Promise<Row[]> {

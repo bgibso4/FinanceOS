@@ -21,21 +21,13 @@ const day = (iso: string) => iso.split('T')[0];
 
 type Props = {
   tx: Tx;
-  currency?: string;
   baseCurrency: string;
   startOpen?: boolean;
   onChanged: () => void;
   onOpen: (id: string) => void;
 };
 
-export function RefundsSection({
-  tx,
-  currency,
-  baseCurrency,
-  startOpen,
-  onChanged,
-  onOpen,
-}: Props) {
+export function RefundsSection({ tx, baseCurrency, startOpen, onChanged, onOpen }: Props) {
   const [open, setOpen] = useState(!!startOpen);
   const [matches, setMatches] = useState<Match[]>([]);
   const [loading, setLoading] = useState(false);
@@ -43,7 +35,9 @@ export function RefundsSection({
   const [error, setError] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const money = (amount: number) => formatAmountCompact(amount, currency || 'USD', baseCurrency);
+  // Every row shows in its own currency: a payback can arrive in another one
+  const money = (amount: number, currency: string) =>
+    formatAmountCompact(amount, currency, baseCurrency);
 
   useEffect(() => {
     if (!open || tx.isTransfer) return;
@@ -119,7 +113,7 @@ export function RefundsSection({
         <div className="truncate font-medium text-[var(--text-primary)]">{t.merchant}</div>
         <div className="text-xs text-[var(--text-muted)]">{day(t.date)}</div>
       </div>
-      <div className="tabular-nums text-[var(--text-primary)]">{money(t.amount)}</div>
+      <div className="tabular-nums text-[var(--text-primary)]">{money(t.amount, t.currency)}</div>
     </div>
   );
 
@@ -165,7 +159,6 @@ export function RefundsSection({
   }
 
   if (tx.offsetTransactions?.length) {
-    const net = tx.offsetTransactions.reduce((sum, o) => sum + o.amount, tx.amount);
     return (
       <section className={SECTION_CARD}>
         <h3 className={SECTION_HEAD}>
@@ -180,7 +173,7 @@ export function RefundsSection({
           </div>
         ))}
         <div className="mt-3 text-sm font-semibold text-[var(--text-primary)]">
-          Net <span className="tabular-nums">{money(net)}</span>
+          Net <span className="tabular-nums">{money(tx.net ?? tx.amount, tx.currency)}</span>
         </div>
         {errorLine}
       </section>
@@ -227,12 +220,12 @@ export function RefundsSection({
                   </div>
                   <div className="text-right text-xs text-[var(--text-muted)]">
                     <div className="text-sm tabular-nums text-[var(--text-primary)]">
-                      {money(m.amount)}
+                      {money(m.amount, m.currency)}
                     </div>
                     <div>{(m.score * 100).toFixed(0)}% match</div>
-                    {m.amountDiff > 0.01 && (
+                    {m.currency === tx.currency && m.amountDiff > 0.01 && (
                       <div className="text-[var(--amber,var(--text-muted))]">
-                        ${m.amountDiff.toFixed(2)} diff
+                        {money(m.amountDiff, m.currency)} diff
                       </div>
                     )}
                   </div>

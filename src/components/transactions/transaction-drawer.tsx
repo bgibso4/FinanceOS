@@ -214,7 +214,7 @@ function EditDrawer({
                 tx.amount > 0 ? 'text-[var(--green)]' : 'text-[var(--text-primary)]'
               }`}
             >
-              {headerAmount(tx.amount, tx.account?.currency, props.baseCurrency)}
+              {headerAmount(tx.amount, tx.currency, props.baseCurrency)}
             </div>
             {tx.isPending && <PendingNotice />}
           </>
@@ -401,7 +401,6 @@ function EditBody({
       <RefundsSection
         key={linkRequest ?? 0}
         baseCurrency={baseCurrency}
-        currency={tx.account?.currency}
         startOpen={linkRequest !== undefined}
         tx={tx}
         onChanged={onChanged}

@@ -161,6 +161,8 @@ export async function findPotentialReturns(prisma: PrismaClient, transactionId: 
 
     return {
       ...match,
+      // Matches come from the same account, so they share its currency
+      currency: transaction.account.currency,
       score: totalScore,
       amountDiff,
       daysDiff: Math.round(daysDiff),

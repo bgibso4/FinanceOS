@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { findTravelGroup, isIncomeCategory, travelCategoryIds } from '@/lib/categories';
 import { isoDay } from '@/lib/investments/dates';
+import { RateBook } from '@/lib/fx/rate-book';
 import { TX_ROW_INCLUDE, toTxRow } from '@/lib/transaction-rows';
 import { daysBetween } from '@/lib/dates';
 import { addDays, dayEnd, dayStart } from './dates';
@@ -109,7 +110,7 @@ export class TripSuggester {
     const from = windows.map((w) => w.from).reduce((a, b) => (a < b ? a : b));
     const to = windows.map((w) => w.to).reduce((a, b) => (a > b ? a : b));
 
-    const [candidates, ctx] = await Promise.all([
+    const [candidates, ctx, rates] = await Promise.all([
       this.prisma.transaction.findMany({
         where: {
           tripId: null,
@@ -121,6 +122,7 @@ export class TripSuggester {
         include: TX_ROW_INCLUDE,
       }),
       this.context(),
+      RateBook.load(this.prisma),
     ]);
 
     const out: { s: Suggestion; order: number }[] = [];
@@ -134,7 +136,7 @@ export class TripSuggester {
       out.push({
         order,
         s: {
-          tx: toTxRow(c),
+          tx: toTxRow(c, rates),
           group: rule.group,
           preTicked: rule.preTicked,
           reason: rule.reason(c, trip),
