@@ -4,7 +4,6 @@ import { Fragment, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { formatAmountCompact } from '@/lib/currency';
 import { ds } from '@/lib/design-system';
-import { netAmount } from '@/lib/transaction-rows';
 import type { TagDef } from '@/components/tag-input';
 import type { Tx } from './types';
 
@@ -174,8 +173,8 @@ function TransactionRow({
             )}
             {!tx.isOffset && tx.offsetTransactions && tx.offsetTransactions.length > 0 && (
               <div className="text-xs text-[var(--accent)] mt-0.5">
-                Linked $
-                {tx.offsetTransactions.reduce((sum, r) => sum + Math.abs(r.amount), 0).toFixed(2)}
+                Linked{' '}
+                {formatCurrency((tx.net ?? tx.amount) - tx.amount, tx.currency, baseCurrency)}
                 {tx.offsetTransactions[0] && ` on ${tx.offsetTransactions[0].date.split('T')[0]}`}
               </div>
             )}
@@ -244,10 +243,10 @@ function TransactionRow({
         onClick={openOnClick}
       >
         {tx.amount > 0 ? '+' : ''}
-        {formatCurrency(tx.amount, tx.account?.currency, baseCurrency)}
+        {formatCurrency(tx.amount, tx.currency, baseCurrency)}
         {!tx.isOffset && tx.offsetTransactions && tx.offsetTransactions.length > 0 && (
           <div className="text-xs text-[var(--text-muted)] font-normal mt-0.5">
-            Net: {formatCurrency(netAmount(tx), tx.account?.currency, baseCurrency)}
+            Net: {formatCurrency(tx.net ?? tx.amount, tx.currency, baseCurrency)}
           </div>
         )}
       </td>

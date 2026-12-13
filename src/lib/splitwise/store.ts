@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient, Transaction } from '@prisma/client';
 import { cleanupTransferPair } from '@/lib/sync-common';
+import { RateBook } from '@/lib/fx/rate-book';
 import { TX_ROW_INCLUDE, toTxRow, type TxRow } from '@/lib/transaction-rows';
 import type { RememberedRow, RowStatus } from './match';
 
@@ -191,11 +192,11 @@ export class SplitwiseStore {
   }
 
   async getTransactions(ids: string[]): Promise<TxRow[]> {
-    const rows = await this.db.transaction.findMany({
-      where: { id: { in: ids } },
-      include: TX_ROW_INCLUDE,
-    });
-    return rows.map(toTxRow);
+    const [rows, rates] = await Promise.all([
+      this.db.transaction.findMany({ where: { id: { in: ids } }, include: TX_ROW_INCLUDE }),
+      RateBook.load(this.db),
+    ]);
+    return rows.map((t) => toTxRow(t, rates));
   }
 
   async snapshot(id: string): Promise<TransactionSnapshot | null> {

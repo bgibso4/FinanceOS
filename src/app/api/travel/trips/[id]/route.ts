@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { RateBook } from '@/lib/fx/rate-book';
 import { parseJsonBody } from '@/lib/http';
 import { prisma } from '@/lib/prisma';
 import { TX_ROW_INCLUDE, toTxRow } from '@/lib/transaction-rows';
@@ -14,15 +15,20 @@ export async function GET(_request: NextRequest, { params }: Params) {
     const { totals, suggester } = await getTravelServices();
     const trip = await totals.trip(id);
     if (!trip) return NextResponse.json({ error: 'Trip not found' }, { status: 404 });
-    const [rows, suggestionCount] = await Promise.all([
+    const [rows, suggestionCount, rates] = await Promise.all([
       prisma.transaction.findMany({
         where: { tripId: id, isSplitParent: false },
         include: TX_ROW_INCLUDE,
         orderBy: { date: 'asc' },
       }),
       suggester.count(id),
+      RateBook.load(prisma),
     ]);
-    return NextResponse.json({ trip, transactions: rows.map(toTxRow), suggestionCount });
+    return NextResponse.json({
+      trip,
+      transactions: rows.map((t) => toTxRow(t, rates)),
+      suggestionCount,
+    });
   } catch (error) {
     return travelErrorResponse(error, 'Failed to load trip');
   }

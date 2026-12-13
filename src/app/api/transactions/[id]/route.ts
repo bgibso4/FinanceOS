@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { cleanupTransferPair, createImportHash } from '@/lib/sync-common';
 import { normalizeMerchant } from '@/lib/categorization';
+import { RateBook } from '@/lib/fx/rate-book';
 import { TX_ROW_INCLUDE, toTxRow } from '@/lib/transaction-rows';
 
 const updateSchema = z.object({
@@ -32,14 +33,14 @@ const updateSchema = z.object({
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const transaction = await prisma.transaction.findUnique({
-    where: { id },
-    include: TX_ROW_INCLUDE,
-  });
+  const [transaction, rates] = await Promise.all([
+    prisma.transaction.findUnique({ where: { id }, include: TX_ROW_INCLUDE }),
+    RateBook.load(prisma),
+  ]);
   if (!transaction) {
     return NextResponse.json({ error: 'Transaction not found' }, { status: 404 });
   }
-  return NextResponse.json(toTxRow(transaction));
+  return NextResponse.json(toTxRow(transaction, rates));
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

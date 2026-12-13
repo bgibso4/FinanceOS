@@ -21,6 +21,7 @@ const base: Tx = {
   date: new Date().toISOString(),
   merchant: 'Merchant One',
   amount: -40,
+  currency: 'USD',
   category: { id: 'c1', name: 'Test A' },
   account: { id: 'a1', name: 'Test Card', currency: 'USD' },
   confidenceScore: 0.72,
@@ -151,7 +152,11 @@ describe('Analytics page → shared drawer', () => {
   });
 
   it('shows a row in its own currency', async () => {
-    store[0] = { ...base, account: { id: 'a2', name: 'CAD Account', currency: 'CAD' } };
+    store[0] = {
+      ...base,
+      currency: 'CAD',
+      account: { id: 'a2', name: 'CAD Account', currency: 'CAD' },
+    };
     render(<AnalyticsPage />);
     await expand('Test A');
 

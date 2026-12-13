@@ -35,6 +35,7 @@ const amazon: Tx = {
   date: '2026-12-04T00:00:00.000Z',
   merchant: 'Amazon Marketplace',
   amount: -43.2,
+  currency: 'USD',
   category: { id: 'c1', name: 'General Shopping' },
   account: { id: 'a1', name: 'Freedom Unlimited', currency: 'USD' },
   confidenceScore: 1,

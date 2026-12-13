@@ -32,6 +32,7 @@ const tx: Tx = {
   date: '2026-11-03',
   merchant: 'Corner Shop',
   amount: -40,
+  currency: 'USD',
   category: { id: 'groceries', name: 'Groceries' },
   account: { id: 'a1', name: 'Card', currency: 'USD' },
   confidenceScore: 1,

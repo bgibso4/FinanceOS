@@ -239,6 +239,43 @@ describe('analytics', () => {
       expect(result.netCashflow.spending).toBe(0);
     });
 
+    it('converts a payback in another currency before netting it', async () => {
+      await prisma.account.create({
+        data: createAccountData({ id: 'cad-account', name: 'CAD', currency: 'CAD' }),
+      });
+      await prisma.exchangeRate.create({
+        data: {
+          fromCurrency: 'CAD',
+          toCurrency: 'USD',
+          date: new Date('2026-01-01T00:00:00.000Z'),
+          rate: 0.75,
+        },
+      });
+      const now = new Date();
+      const purchase = await prisma.transaction.create({
+        data: createTransactionData('test-account', {
+          date: now,
+          amount: -1000,
+          merchant: 'TICKETS',
+          categoryId: 'cat-groceries',
+        }),
+      });
+      await prisma.transaction.create({
+        data: createTransactionData('cad-account', {
+          date: now,
+          amount: 700, // C$700 = US$525
+          merchant: 'FRIEND PAYBACK',
+          categoryId: 'cat-groceries',
+          isOffset: true,
+          linkedTransactionId: purchase.id,
+        }),
+      });
+
+      const result = await dashboardAnalytics(prisma, {}, startOfMonth(now), endOfMonth(now));
+
+      expect(result.netCashflow.spending).toBeCloseTo(475, 2);
+    });
+
     it('treats a positive amount in an expense category as a spending offset, not income', async () => {
       // Real-world case: roommate Zelle reimbursement categorized as Rent.
       // The Dashboard should NOT count it as income; it should reduce rent spending.

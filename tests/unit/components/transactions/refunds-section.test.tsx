@@ -12,6 +12,7 @@ const base: Tx = {
   date: '2026-01-04T00:00:00.000Z',
   merchant: 'Test Refund',
   amount: 20,
+  currency: 'USD',
   confidenceScore: 1,
   isTransfer: false,
 };
@@ -22,6 +23,7 @@ const match = {
   id: 'p1',
   merchant: 'Test Store',
   amount: -50,
+  currency: 'USD',
   date: '2026-01-01T00:00:00.000Z',
   daysDiff: 3,
   score: 0.9,
@@ -157,6 +159,7 @@ describe('RefundsSection', () => {
     global.fetch = vi.fn().mockResolvedValue(reply({ success: true })) as typeof fetch;
     setup({
       ...purchase,
+      net: -20,
       offsetTransactions: [
         { ...base, id: 'r1', amount: 20 },
         { ...base, id: 'r2', amount: 10 },
@@ -172,5 +175,41 @@ describe('RefundsSection', () => {
         expect.objectContaining({ method: 'DELETE' })
       )
     );
+  });
+
+  describe('across currencies', () => {
+    const cadPayback: Tx = { ...base, id: 'c1', merchant: 'Payback', amount: 730, currency: 'CAD' };
+    const usdPurchase: Tx = { ...purchase, amount: -1109, currency: 'USD' };
+
+    it('a payback shows the original in its own currency', () => {
+      setup({
+        ...cadPayback,
+        isOffset: true,
+        linkedTransactionId: 'p1',
+        linkedTransaction: usdPurchase,
+      });
+      expect(screen.getByText('-$1,109.00')).toBeInTheDocument();
+      expect(screen.getByText('$730.00 CAD')).toBeInTheDocument();
+    });
+
+    it('the original shows each payback in its own currency and the net from the server', () => {
+      setup({ ...usdPurchase, net: -581.5, offsetTransactions: [cadPayback] });
+      expect(screen.getByText('-$1,109.00')).toBeInTheDocument();
+      expect(screen.getByText('$730.00 CAD')).toBeInTheDocument();
+      expect(screen.getByText(/Net/)).toHaveTextContent('-$581.50');
+    });
+
+    it('a search result in another currency shows its own currency and no diff', async () => {
+      setup({ ...cadPayback, amount: 730 }, { startOpen: true });
+      await screen.findByText('Test Store');
+      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+        reply({ transactions: [{ ...usdPurchase, id: 'p9', merchant: 'Stubhub' }] })
+      );
+      await userEvent.type(screen.getByPlaceholderText('Search by merchant…'), 'stub');
+      await userEvent.click(screen.getByRole('button', { name: 'Search' }));
+      expect(await screen.findByText('Stubhub')).toBeInTheDocument();
+      expect(screen.getByText('-$1,109.00')).toBeInTheDocument();
+      expect(screen.queryByText(/diff/)).not.toBeInTheDocument();
+    });
   });
 });

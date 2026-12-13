@@ -3,6 +3,10 @@ export type Tx = {
   date: string;
   merchant: string;
   amount: number;
+  /** Its account's currency; every transaction, linked ones included, carries it. */
+  currency: string;
+  /** The amount less its linked refunds and paybacks, in `currency`; not on linked rows. */
+  net?: number;
   category?: { id: string; name: string } | null;
   account?: { id: string; name: string; currency?: string } | null;
   confidenceScore: number;

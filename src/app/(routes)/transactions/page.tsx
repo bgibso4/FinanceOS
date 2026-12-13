@@ -395,7 +395,7 @@ function TransactionsPageContent() {
                     <div
                       className={`font-semibold text-lg tracking-tight font-mono ${ds.text.primary}`}
                     >
-                      {formatCurrency(tx.amount, tx.account?.currency, userSettings?.baseCurrency)}
+                      {formatCurrency(tx.amount, tx.currency, userSettings?.baseCurrency)}
                     </div>
                   </div>
                 </div>

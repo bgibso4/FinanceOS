@@ -4,7 +4,8 @@ import { shiftUtcMonths, utcMonthRange } from './dates';
 import { systemClock, type Clock } from './clock';
 import { FilterParams } from './types';
 import { filterWhere, matchesTags } from './transaction-filters';
-import { parseTags } from './transaction-rows';
+import { amountIn, parseTags } from './transaction-rows';
+import type { RateBook } from './fx/rate-book';
 import { loadCurrencySettings, toBase, type CurrencySettings } from './currency';
 
 /**
@@ -42,12 +43,6 @@ const countedWhere = (accountIds: string[]) => ({
   accountId: { in: accountIds },
 });
 
-/**
- * A window's countable rows: cash-flow accounts, no transfers, split parents or offsets,
- * and no outside-budget rows unless the filters ask for them, matching the filters. Offsets
- * are not counted themselves; `returnAmounts` holds, per purchase, the total of its linked
- * returns, wherever in time those returns fall.
- */
 /** The rows a window counts toward cash flow, before the tag and day filters. */
 function periodWhere(filters: FilterParams, startDate: Date, endDate: Date, cashFlowIds: string[]) {
   const baseWhere = buildWhere(filters, startDate, endDate);
@@ -63,12 +58,19 @@ function periodWhere(filters: FilterParams, startDate: Date, endDate: Date, cash
   };
 }
 
+/**
+ * A window's countable rows: cash-flow accounts, no transfers, split parents or offsets,
+ * and no outside-budget rows unless the filters ask for them, matching the filters. Offsets
+ * are not counted themselves; `returnAmounts` holds, per purchase, the total of its linked
+ * returns in the purchase's currency, wherever in time those returns fall.
+ */
 async function loadPeriodTransactions(
   prisma: PrismaClient,
   filters: FilterParams,
   startDate: Date,
   endDate: Date,
-  cashFlowIds: string[]
+  cashFlowIds: string[],
+  rates: RateBook
 ) {
   const rows = await prisma.transaction.findMany({
     where: periodWhere(filters, startDate, endDate, cashFlowIds),
@@ -92,15 +94,26 @@ async function loadPeriodTransactions(
       withinDays(dayOf(tx.date), filters.startDate, filters.endDate)
   );
 
+  const purchaseCurrency = new Map(transactions.map((tx) => [tx.id, tx.account.currency]));
   const linkedReturns = await prisma.transaction.findMany({
-    where: { isOffset: true, linkedTransactionId: { in: transactions.map((tx) => tx.id) } },
-    select: { linkedTransactionId: true, amount: true },
+    where: { isOffset: true, linkedTransactionId: { in: [...purchaseCurrency.keys()] } },
+    select: {
+      linkedTransactionId: true,
+      amount: true,
+      date: true,
+      account: { select: { currency: true } },
+    },
   });
   const returnAmounts = new Map<string, number>();
-  for (const ret of linkedReturns) {
-    if (!ret.linkedTransactionId) continue;
-    const current = returnAmounts.get(ret.linkedTransactionId) || 0;
-    returnAmounts.set(ret.linkedTransactionId, current + Math.abs(ret.amount));
+  for (const { linkedTransactionId: id, amount, date, account } of linkedReturns) {
+    const currency = id && purchaseCurrency.get(id);
+    if (!currency) continue;
+    const inPurchaseCurrency = amountIn(
+      { amount, currency: account.currency, date },
+      currency,
+      rates
+    );
+    returnAmounts.set(id, (returnAmounts.get(id) || 0) + Math.abs(inPurchaseCurrency));
   }
 
   return { transactions, returnAmounts };
@@ -253,7 +266,8 @@ export async function monthlyCashFlow(
     { startDate: dayOf(start), endDate: dayOf(end), includeOutsideBudget: true },
     start,
     end,
-    cashFlowIds
+    cashFlowIds,
+    currencySettings.rates
   );
   return Object.entries(bucketByMonth(transactions, returnAmounts, currencySettings))
     .sort(([a], [b]) => (a > b ? 1 : -1))
@@ -344,7 +358,8 @@ export async function spendingByDay(
     withoutDays(filters),
     startDate,
     endDate,
-    cashFlowIds
+    cashFlowIds,
+    s.rates
   );
 
   const days = new Map<string, DaySpend>();
@@ -380,7 +395,8 @@ export async function spendingByTag(prisma: PrismaClient): Promise<Map<string, T
     { includeOutsideBudget: true },
     new Date(0),
     new Date(Date.UTC(9999, 0, 1)),
-    cashFlowIds
+    cashFlowIds,
+    s.rates
   );
 
   const byTag = new Map<string, TagSpend>();
@@ -428,7 +444,8 @@ export async function dashboardAnalytics(
     filters,
     startDate,
     endDate,
-    cashFlowIds
+    cashFlowIds,
+    currencySettings.rates
   );
   const { income, spending } = totalsOf(transactions, returnAmounts, currencySettings);
   const savings = income - spending;
@@ -441,7 +458,8 @@ export async function dashboardAnalytics(
       withoutDays(filters),
       prev.startDate,
       prev.endDate,
-      cashFlowIds
+      cashFlowIds,
+      currencySettings.rates
     );
   const { income: prevIncome, spending: prevSpending } = totalsOf(
     prevTransactions,

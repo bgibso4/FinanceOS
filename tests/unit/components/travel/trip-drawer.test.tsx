@@ -29,6 +29,7 @@ const sug = (
       id,
       merchant,
       amount: -25,
+      currency: 'USD',
       date: new Date('2026-05-12T00:00:00.000Z'),
       category: { id: 'c1', name: 'Test Cat' },
       account: { id: 'a1', name: 'Test Card', currency: 'USD' },
@@ -221,6 +222,7 @@ describe('TripDrawer', () => {
 
   it('showsShortDatesAndForeignCurrencyAmounts', async () => {
     const foreign = sug('f1', 'during', true, 'Test Foreign');
+    foreign.tx.currency = 'CAD';
     foreign.tx.account = { id: 'a2', name: 'Test CAD', currency: 'CAD' } as never;
     mockFetch({ 'GET /api/travel/trips/trip1/suggestions': { suggestions: [foreign] } });
     setup({ kind: 'review', trip });
